@@ -24,7 +24,7 @@ export function focusControl(){
   button.addEventListener("click",()=>{
     if(!allowed)return;
     expanded=!expanded;update();
-    if(expanded)window.scrollTo(0,0);
+    if(expanded){window.scrollTo(0,0);if(document.body.classList.contains("focus-timer-active"))document.querySelector("#app")?.scrollTo(0,0);}
     else button.scrollIntoView({block:"nearest"});
   });
   return button;
