@@ -65,9 +65,9 @@ function renderDiagram(m){
 function renderImage(m){
   const area=el("div",{class:"image-slot"});
   function load(){
-    const img=el("img",{alt:m.alt,loading:"lazy",decoding:"async",referrerpolicy:"no-referrer"});
+    const img=el("img",{alt:m.alt,loading:m.src.startsWith("data:")?"lazy":"eager",decoding:"async",referrerpolicy:"no-referrer"});
     img.addEventListener("error",()=>{area.replaceChildren(el("p",{class:"muted",role:"status"},"이미지를 불러오지 못했습니다."),retry())},{once:true});
-    area.replaceChildren(img);img.src=m.src;
+    img.src=m.src;area.replaceChildren(img);
   }
   function retry(){const b=el("button",{type:"button",class:"secondary"},"이미지 불러오기");b.addEventListener("click",load);return b}
   if(m.src.startsWith("data:"))load();
