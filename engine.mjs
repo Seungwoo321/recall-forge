@@ -1,3 +1,5 @@
+import {validateMaterials} from "./materials-schema.mjs";
+
 export function norm(x,fold=false){const s=x.normalize("NFC").trim().replace(/\s+/gu," ");return fold?s.toLowerCase():s}
 
 export function validateDeck(x,fold=false){
@@ -10,6 +12,7 @@ export function validateDeck(x,fold=false){
  const concepts=x.concepts.map((c,i)=>{
  const p="concepts["+i+"]";if(!c||typeof c!=="object")throw Error(p+" : 객체 필요");
  const item={id:id(c.id,p+".id"),term:str(c.term,p+".term"),definition:str(c.definition,p+".definition"),aliases:arr(c.aliases,p+".aliases"),acceptedDefinitions:arr(c.acceptedDefinitions,p+".acceptedDefinitions")};
+ item.materials=validateMaterials(c.materials,p+".materials");
  if(ids.has(item.id))throw Error(p+" : 중복 id");ids.add(item.id);
  for(const [map,values,field] of [[terms,[item.term,...item.aliases],"용어"],[defs,[item.definition,...item.acceptedDefinitions],"설명"]]){
  for(const v of values){const k=norm(v,fold);if(map.has(k)&&map.get(k)!==item.id)throw Error(p+" : "+field+" 답안 중복 ("+map.get(k)+")");map.set(k,item.id)}

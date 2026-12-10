@@ -1,5 +1,8 @@
 import {validateDeck,validateSettings,validateState,questions,goal,newSession,submit,advance,progress} from "./engine.mjs";
 import {learningFor,updateLearning,toggleReviewed,filterConcepts,makePrompt} from "./study.mjs";
+import {renderMaterials,enrichExampleDeck} from "./materials.mjs";
+import {initTheme} from "./theme.mjs";
+import {focusControl,syncFocus,initFocus} from "./focus.mjs";
 
 const root=document.querySelector("#app"), status=document.querySelector("#storage-status");
 const KEY="recall-forge:v1";
@@ -25,13 +28,17 @@ const button=(label,fn,cls="",attrs={})=>node("button",{type:"button",class:cls,
 const selected=()=>state.decks.find(d=>d.id===state.selected);
 const active=()=>state.decks.find(d=>d.id===state.session?.deckId);
 const dirName=d=>d==="term"?"설명 → 개념":"개념 → 설명";
-const example={schemaVersion:1,id:"my-deck",title:"나의 학습 세트",concepts:[{id:"binding",term:"바인딩",definition:"식별자와 값을 연결하는 관계이다.",aliases:["Binding"],acceptedDefinitions:["식별자와 값의 연결 관계이다."]}]};
+const example={schemaVersion:1,id:"my-deck",title:"나의 학습 세트",concepts:[{id:"binding",term:"바인딩",definition:"식별자와 값을 연결하는 관계이다.",aliases:["Binding"],acceptedDefinitions:["식별자와 값의 연결 관계이다."],materials:[{type:"diagram",title:"바인딩 관계",nodes:[{id:"name",label:"식별자 count",row:0,col:0},{id:"value",label:"값 0",row:1,col:0}],edges:[{from:"name",to:"value",label:"연결"}]}]}]};
 
-function save(){
-  try{localStorage.setItem(KEY,JSON.stringify(state));status.textContent=warning||"이 브라우저에 저장됨"}
-  catch{status.textContent="저장에 실패했습니다. 브라우저 저장 용량을 확인하거나 백업을 다운로드하세요."}
+function storageMessage(message,problem=false){
+  status.textContent=message;
+  document.querySelector("#focus-storage").textContent=problem?message:"";
 }
-function resetTransient(){error="";notice="";pending=null;uploadSerial++}
+function save(nextState=state){
+  try{localStorage.setItem(KEY,JSON.stringify(nextState));storageMessage(warning||"이 브라우저에 저장됨",Boolean(warning));return true}
+  catch{storageMessage("저장에 실패했습니다. 브라우저 저장 용량을 확인하거나 백업을 다운로드하세요.",true);return false}
+}
+function resetTransient(){error="";notice="";pending=null;uploadSerial++;syncFocus(false)}
 function selectDeck(id){
   state.selected=id;view=state.mode;quizSetup=false;learnQuery="";learnFilter="all";resetTransient();save();render();
 }
@@ -84,6 +91,7 @@ function render(){
     if(notice)content.append(node("p",{role:"status",class:"muted"},notice));
     if(view==="learn")renderLearning(content);else renderQuiz(content);
   }
+  syncFocus((view==="learn"&&learnLayout==="focus")||(view==="quiz"&&!quizSetup&&state.session?.deckId===d.id&&state.session.queue.length>0));
   const next=focusId&&document.getElementById(focusId);
   if(next&&!next.disabled&&next!==prior){
     next.focus({preventScroll:true});
@@ -107,15 +115,16 @@ function renderLearning(content){
     field("확인 상태","concept-filter",selectControl("concept-filter",[["all","전체"],["unread","미확인"],["reviewed","확인함"]],learnFilter,v=>{learnFilter=v;render()})),
     div("switch",button("전체 보기",()=>{learnLayout="list";render()},"",{"aria-pressed":learnLayout==="list",id:"layout-list"}),button("집중 보기",()=>{learnLayout="focus";render()},"",{"aria-pressed":learnLayout==="focus",id:"layout-focus"})));
   const summary=div("learn-summary",node("span",{class:"count"},record.reviewed.length+" / "+d.concepts.length+"개 확인"),node("progress",{value:record.reviewed.length,max:d.concepts.length,"aria-label":"개념 확인 진행률"}),p("퀴즈 정답 횟수와 별개","small"));
-  content.append(div("stack",summary,controls,p(list.length+"개 개념","small")));
+  content.append(div("stack learn-chrome",summary,controls,p(list.length+"개 개념","small")));
+  if(learnLayout==="focus")content.append(div("row between focus-toolbar",node("span",{class:"small"},d.title+" · 집중 보기"),focusControl()));
   if(!list.length){content.append(div("empty","조건에 맞는 개념이 없습니다."));return}
   if(learnLayout==="list"){
-    content.append(node("ul",{class:"concept-list","aria-label":"개념 및 정의"},list.map(c=>node("li",{class:"concept-row"},div("",node("span",{class:"term"},c.term)),div("definition-col",p(c.definition,"definition"),accepted(c)),reviewButton(d,c,record)))));
+    content.append(node("ul",{class:"concept-list","aria-label":"개념 및 정의"},list.map(c=>node("li",{class:"concept-row"},div("",node("span",{class:"term"},c.term)),div("definition-col",p(c.definition,"definition"),accepted(c),renderMaterials(c,{collapsed:true})),reviewButton(d,c,record)))));
     return;
   }
   const index=Math.max(0,list.findIndex(c=>c.id===record.current)),c=list[index];
   function move(i){state=updateLearning(state,d.id,{current:list[i].id});save();render()}
-  content.append(div("section detail",div("row between",p("개념 "+(index+1)+" / "+list.length,"small"),reviewButton(d,c,record)),node("h2",{},c.term),p(c.definition,"definition"),accepted(c),node("hr"),div("detail-footer",button("이전 개념",()=>move(index-1),"secondary",{disabled:index===0,id:"prev-concept"}),button("다음 개념",()=>move(index+1),"secondary",{disabled:index===list.length-1,id:"next-concept"}))));
+  content.append(div("section detail",div("row between",p("개념 "+(index+1)+" / "+list.length,"small"),reviewButton(d,c,record)),node("h2",{},c.term),p(c.definition,"definition"),accepted(c),renderMaterials(c),node("hr"),div("detail-footer",button("이전 개념",()=>move(index-1),"secondary",{disabled:index===0,id:"prev-concept"}),button("다음 개념",()=>move(index+1),"secondary",{disabled:index===list.length-1,id:"next-concept"}))));
 }
 function fileField(label,id,kind){return field(label,id,node("input",{id,type:"file",accept:".json,application/json",class:"file",onchange:e=>readUpload(e,kind)}))}
 async function readUpload(e,kind){
@@ -133,14 +142,17 @@ async function readUpload(e,kind){
 function applyImport(){
   if(!pending)return;const {kind,value}=pending;
   try{
+    let candidate;
     if(kind==="deck"){
       if(state.decks.length>=100)throw Error("최대 100개 세트를 보관할 수 있습니다.");
       if(state.decks.some(d=>d.id===value.id))throw Error("이미 존재하는 세트 ID입니다.");
-      state={...state,decks:[...state.decks,value],selected:value.id};
+      candidate={...state,decks:[...state.decks,value],selected:value.id};
     }else{
       if(!confirm("현재 학습 세트와 기록을 백업 파일의 내용으로 교체할까요?"))return;
-      state=value;
+      candidate=value;
     }
+    if(!save(candidate))throw Error("저장 공간이 부족하거나 저장이 차단되어 가져오기를 완료하지 못했습니다. 기존 데이터는 유지됩니다.");
+    state=candidate;
     view=state.mode;learnQuery="";learnFilter="all";quizSetup=false;resetTransient();warning="";
     notice=kind==="deck"?"세트를 가져왔습니다. 개념 학습 또는 퀴즈를 선택하세요.":"백업을 복원했습니다.";
     save();render();
@@ -197,7 +209,7 @@ function renderSession(content){
     ["정답 목표",pr.earned+" / "+pr.target],["숙달 방향",pr.mastered+" / "+pr.total],["정답률",s.attempts?pr.accuracy+"%":"—"]
   ].map(([name,val])=>div("metric",p(name,"small"),node("strong",{},val))));
   const meter=div("stack",metrics,node("progress",{value:pr.earned,max:pr.target,"aria-label":"전체 목표 정답 진행률"}),p("반복 강도 "+s.settings.intensity+"% · 방향별 목표 "+g+"회 · "+(s.settings.mode==="streak"?"연속":"누적")+" 정답","muted"));
-  const setup=button("새 퀴즈 설정",()=>{quizSetup=true;error="";render()},"secondary");
+  const setup=button("새 퀴즈 설정",()=>{quizSetup=true;error="";render()},"secondary quiz-setup");
   if(!s.queue.length){
     const table=node("table",{},node("thead",{},node("tr",{},["개념","출제 방향","정답 목표"].map(x=>node("th",{},x)))),node("tbody",{},qs.map(q=>node("tr",{},node("td",{},d.concepts.find(c=>c.id===q.id).term),node("td",{},dirName(q.direction)),node("td",{},s.counts[q.key]+" / "+g)))));
     content.append(div("quiz stack",div("row between",node("h2",{},"학습 목표 달성"),setup),meter,p("총 "+s.attempts+"회 응답 · "+s.correct+"회 정답 · "+(s.attempts-s.correct)+"회 오답/정답 보기"),div("row",button("개념 학습으로",()=>setMode("learn"),"secondary"),button("백업 다운로드",()=>download("recall-forge-backup.json",state),"secondary")),node("h2",{},"방향별 학습 결과"),div("table-wrap",table)));
@@ -208,17 +220,18 @@ function renderSession(content){
   answer.value=s.draft;
   const feedback=f?div("feedback "+(f.ok?"good":"bad"),node("strong",{role:"status"},f.ok?"정답입니다.":f.reveal?"정답 보기 · 정답 횟수 미반영":"오답입니다. 다시 출제됩니다."),p("정답 원문"),p(q.answers[0],"answer-text"),q.answers.length>1?p("허용 답안: "+q.answers.slice(1).join(" / ")):null,p("입력한 답안: "+(f.input||"(없음)"))):null;
   const nxt=button(s.queue.length===1&&s.counts[q.key]===g?"학습 완료":"다음 문제",next,"",{id:"next"});
-  content.append(div("quiz stack",div("row between",node("h2",{},"퀴즈"),setup),meter,div("section quiz-body stack",div("row between",node("span",{class:"small"},dirName(q.direction)),node("span",{class:"small"},"이 방향 "+s.counts[q.key]+" / "+g+"회")),node("h2",{class:"prompt"},q.prompt),field("내 답안","answer",answer,q.direction==="term"?"Enter로 제출":"Ctrl / Cmd + Enter로 제출"),feedback,f?div("row",nxt):div("row mobile-stack",button("채점하기",()=>grade()),button("정답 보기",()=>grade(true),"secondary")))));
+  content.append(div("quiz stack",div("row between quiz-heading",node("h2",{},"퀴즈"),div("row",setup,focusControl())),meter,div("section quiz-body stack",div("row between",node("span",{class:"small"},dirName(q.direction)),node("span",{class:"small"},"이 방향 "+s.counts[q.key]+" / "+g+"회")),node("h2",{class:"prompt"},q.prompt),field("내 답안","answer",answer,q.direction==="term"?"Enter로 제출":"Ctrl / Cmd + Enter로 제출"),feedback,f?div("row",nxt):div("row mobile-stack",button("채점하기",()=>grade()),button("정답 보기",()=>grade(true),"secondary")),f?renderMaterials(d.concepts.find(c=>c.id===q.id)):null)));
 }
 async function boot(){
+  initTheme();initFocus();
   try{
     let saved=null;
-    try{saved=localStorage.getItem(KEY);if(saved){state=validateState(JSON.parse(saved));view=state.mode;save();render();return}}
+    try{saved=localStorage.getItem(KEY);if(saved){state=validateState(JSON.parse(saved));view=state.mode;try{const res=await fetch("./data/scope.json");if(res.ok){const candidate=enrichExampleDeck(state,validateDeck(await res.json()));if(candidate!==state&&save(candidate))state=candidate;}}catch{}save();render();return}}
     catch{warning="기존 저장 데이터를 읽을 수 없습니다. 기존 백업이 있다면 복원하세요."}
     const response=await fetch("./data/scope.json");if(!response.ok)throw Error("기본 학습 세트를 불러올 수 없습니다.");
     const deck=validateDeck(await response.json());
     state={version:1,decks:[deck],selected:deck.id,settings:{...defaults},session:null,mode:"learn",learning:[]};view="learn";
-    if(!saved)save();else status.textContent=warning;render();
+    if(!saved)save();else storageMessage(warning,Boolean(warning));render();
   }catch(err){root.setAttribute("aria-busy","false");root.replaceChildren(node("p",{role:"alert",class:"notice error"},err.message),button("다시 불러오기",()=>location.reload()))}
 }
 boot();

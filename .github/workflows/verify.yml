@@ -21,6 +21,7 @@ jobs:
           python3 -m http.server 8000 --directory dist --bind 127.0.0.1 >/tmp/recall-forge-http.log 2>&1 &
           for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8000/ >/dev/null && break; sleep 1; done
           node tests/browser.e2e.mjs
+          node tests/visual.e2e.mjs
       - name: Upload UI screenshots
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

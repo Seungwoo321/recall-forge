@@ -1,0 +1,41 @@
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {validateMaterials} from "../materials-schema.mjs";
+import {enrichExampleDeck} from "../materials.mjs";
+import {validateDeck,validateState,newSession,questions,submit} from "../engine.mjs";
+import {makePrompt} from "../study.mjs";
+
+const img="data:image/png;base64,"+readFileSync(new URL("../assets/brand/favicon-32.png",import.meta.url)).toString("base64");
+const diagram={type:"diagram",title:"관계",nodes:[{id:"a",label:"이름",row:0,col:0},{id:"b",label:"값",row:1,col:0}],edges:[{from:"a",to:"b",label:"연결"}]};
+const materials=[diagram,{type:"image",title:"내장",src:img,alt:"예시"},{type:"image",title:"외부",src:"https://example.test/picture.png",alt:"예시"},{type:"code",title:"코드",language:"JS",code:"let n = 0;"},{type:"table",title:"비교",headers:["A","B"],rows:[["1","2"]]},{type:"text",title:"설명",text:"<script>alert(1)</script>"}];
+assert.deepEqual(validateMaterials(materials),materials);
+assert.deepEqual(validateMaterials(undefined),[]);
+for(const src of ["javascript:alert(1)","http://example.test/a.png","https://user:pass@example.test/a.png","data:image/svg+xml;base64,PHN2Zz4=","data:image/png;base64,AAAA","data:image/jpeg;base64,"+img.split(",")[1]]){
+  assert.throws(()=>validateMaterials([{type:"image",title:"이미지",alt:"설명",src}]),/materials\[0\]\.src/);
+}
+assert.throws(()=>validateMaterials([{...diagram,nodes:[...diagram.nodes,{id:"c",label:"중복",row:0,col:0}]}]),/위치는 고유/);
+assert.throws(()=>validateMaterials([{...diagram,edges:[{from:"a",to:"missing"}]}]),/등록된/);
+assert.throws(()=>validateMaterials([{type:"html",title:"악성",html:"<script/>"}]),/type/);
+assert.throws(()=>validateMaterials([{type:"table",title:"표",headers:["A","B"],rows:[["1"]]}]),/배열 필요/);
+assert.throws(()=>validateMaterials(Array(11).fill(diagram)));
+const deck=validateDeck({schemaVersion:1,id:"test",title:"테스트",concepts:[{id:"a",term:"바인딩",definition:"이름과 값의 연결",materials}]});
+const settings={direction:"both",base:1,intensity:100,mode:"total",fold:false};
+const session=newSession(deck,settings,()=>0.5);
+const q=questions(deck,settings).find(q=>q.key===session.queue[0]);
+assert.equal(submit(deck,session,q.answers[0]).correct,1);
+assert.equal(submit(deck,session,diagram.title).correct,0);
+const state={version:1,decks:[deck],selected:deck.id,settings,session,mode:"learn",learning:[]};
+assert.deepEqual(validateState(state),state);
+const builtIn=validateDeck(JSON.parse(readFileSync(new URL("../data/scope.json",import.meta.url),"utf8")));
+const oldDeck={...builtIn,concepts:builtIn.concepts.map(({materials,...c})=>c)};
+const oldState=validateState({...state,decks:[oldDeck],selected:oldDeck.id,session:null});
+const enriched=enrichExampleDeck(oldState,builtIn);
+assert.ok(enriched.decks[0].concepts.find(c=>c.id==="closure").materials.length>0);
+assert.equal(enrichExampleDeck(enriched,builtIn),enriched);
+const custom={...oldState,decks:[{...oldState.decks[0],concepts:oldState.decks[0].concepts.map((c,i)=>i===0?{...c,definition:"다른 정의"}:c)}]};
+assert.equal(enrichExampleDeck(custom,builtIn),custom);
+const prompt=makePrompt("스코프",10,"중급");
+assert.match(prompt,/materials/);assert.match(prompt,/nodes/);assert.match(prompt,/edges/);
+const example=JSON.parse(prompt.slice(prompt.indexOf('{\n')));
+assert.equal(validateDeck(example).concepts[0].materials[0].type,"diagram");
+console.log("Material validation, legacy deck enrichment, prompt and scoring isolation passed");

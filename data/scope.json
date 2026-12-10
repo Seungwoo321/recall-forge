@@ -25,6 +25,29 @@
       "definition": "식별자를 참조할 수 있는 범위를 결정하는 규칙이다.",
       "aliases": [
         "Scope"
+      ],
+      "materials": [
+        {
+          "type": "table",
+          "title": "스코프와 콜 스택의 구분",
+          "headers": [
+            "구분",
+            "결정 기준",
+            "목적"
+          ],
+          "rows": [
+            [
+              "스코프",
+              "렉시컬 구조",
+              "식별자 접근"
+            ],
+            [
+              "콜 스택",
+              "함수 호출 관계",
+              "실행 순서 관리"
+            ]
+          ]
+        }
       ]
     },
     {
@@ -49,6 +72,44 @@
       "definition": "현재 환경에서 외부 환경으로 이어지는 식별자 탐색 경로이다.",
       "aliases": [
         "Scope Chain"
+      ],
+      "materials": [
+        {
+          "type": "diagram",
+          "title": "식별자 탐색 경로",
+          "nodes": [
+            {
+              "id": "inner",
+              "label": "현재 환경\nvalue 없음",
+              "row": 0,
+              "col": 0
+            },
+            {
+              "id": "outer",
+              "label": "외부 환경\nvalue = 20",
+              "row": 1,
+              "col": 0
+            },
+            {
+              "id": "global",
+              "label": "전역 환경\nvalue = 10",
+              "row": 2,
+              "col": 0
+            }
+          ],
+          "edges": [
+            {
+              "from": "inner",
+              "to": "outer",
+              "label": "탐색"
+            },
+            {
+              "from": "outer",
+              "to": "global",
+              "label": "미발견 시"
+            }
+          ]
+        }
       ]
     },
     {
@@ -82,6 +143,44 @@
       "definition": "함수와 그 함수가 생성된 렉시컬 환경의 결합이다.",
       "aliases": [
         "Closure"
+      ],
+      "materials": [
+        {
+          "type": "diagram",
+          "title": "함수와 외부 환경",
+          "nodes": [
+            {
+              "id": "function",
+              "label": "increment 함수 객체",
+              "row": 0,
+              "col": 0
+            },
+            {
+              "id": "environment",
+              "label": "외부 렉시컬 환경\ncount = 0",
+              "row": 1,
+              "col": 0
+            }
+          ],
+          "edges": [
+            {
+              "from": "function",
+              "to": "environment",
+              "label": "[[Environment]]"
+            }
+          ]
+        },
+        {
+          "type": "code",
+          "title": "독립적인 카운터",
+          "language": "JavaScript",
+          "code": "function createCounter() {\n  let count = 0;\n  return () => ++count;\n}\nconst counter = createCounter();\ncounter(); // 1\ncounter(); // 2"
+        },
+        {
+          "type": "text",
+          "title": "주의할 표현",
+          "text": "클로저가 외부 변수의 값을 항상 복사하는 것은 아니다. 함수는 외부 환경의 바인딩에 접근한다."
+        }
       ]
     },
     {
