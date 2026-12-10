@@ -1,0 +1,81 @@
+{
+  "schemaVersion": 1,
+  "id": "example-materials",
+  "title": "참고 자료 포함 예시",
+  "concepts": [
+    {
+      "id": "binding",
+      "term": "바인딩",
+      "definition": "식별자와 값을 연결하는 관계이다.",
+      "aliases": [
+        "Binding"
+      ],
+      "acceptedDefinitions": [
+        "식별자와 값의 연결 관계이다."
+      ],
+      "materials": [
+        {
+          "type": "diagram",
+          "title": "바인딩 관계",
+          "nodes": [
+            {
+              "id": "name",
+              "label": "식별자 count",
+              "row": 0,
+              "col": 0
+            },
+            {
+              "id": "value",
+              "label": "값 0",
+              "row": 1,
+              "col": 0
+            }
+          ],
+          "edges": [
+            {
+              "from": "name",
+              "to": "value",
+              "label": "연결"
+            }
+          ]
+        },
+        {
+          "type": "image",
+          "title": "연결의 시각적 예시",
+          "src": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAAAgCAIAAAAt/+nTAAAAuklEQVR42u2Yuw2AMAxEHZSV6JAYgBVYgWmyAiswABJdhgodcklsCxO46yjC3bMT5RNKKdSyOmpcAAAAABpX5B/9vNeOz+uoD1Hry00j/8uWBoG3kkHgy007TXoi2tIg6JuyatwUi/hXAJrJ9pYOmDM4TCFbBp81YMgQvQLpN5AvHiXEulnLq1EmtXfrgGF6BwDb9E8DmKf/0FEir+O0HILx03Jo6irz5aaBvwu1eKEJeNgCAAAAAACNTrR2TDuGa2S8AAAAAElFTkSuQmCC",
+          "alt": "왼쪽 상자에서 오른쪽 상자로 향하는 화살표",
+          "caption": "내장 PNG 형식 예시. 실제 학습에 적합한 이미지로 대체할 수 있습니다."
+        },
+        {
+          "type": "code",
+          "title": "바인딩 생성 및 변경",
+          "language": "JavaScript",
+          "code": "let count = 0;\ncount = 1; // 기존 바인딩의 값 변경"
+        },
+        {
+          "type": "table",
+          "title": "식별자와 값",
+          "headers": [
+            "구분",
+            "예"
+          ],
+          "rows": [
+            [
+              "식별자",
+              "count"
+            ],
+            [
+              "값",
+              "0"
+            ]
+          ]
+        },
+        {
+          "type": "text",
+          "title": "주의할 표현",
+          "text": "기존 바인딩의 값을 변경하는 것은 새로운 바인딩을 생성하는 것과 다르다."
+        }
+      ]
+    }
+  ]
+}

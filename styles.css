@@ -238,3 +238,20 @@ body.expanded #focus-storage:not(:empty) {display:block;position:fixed;bottom:10
 body.expanded .materials {margin-top:25px}
 body.expanded .material {padding:clamp(12px,2vw,22px)}
 @media(max-width:640px){.material {padding:12px}.diagram-svg {margin-left:0}}
+
+/* Reference-material prompt options. */
+.prompt-material-options {border:1px solid var(--line);border-radius:var(--radius);padding:15px;display:grid;gap:10px;min-width:0}
+.prompt-material-options p {margin:0}
+.material-master {font-size:14px;font-weight:650}
+.material-types {min-width:0;padding:0;margin:0;border:0}
+.material-types legend {font-size:13px;font-weight:600;margin-bottom:7px;padding:0}
+.material-type-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.material-option {display:flex;align-items:flex-start;gap:9px;border:1px solid var(--line);border-radius:6px;padding:9px 10px;cursor:pointer;min-width:0}
+.material-option input {flex:none;margin:3px 0 0}
+.material-option div {min-width:0;overflow-wrap:anywhere}
+.material-option span {font-size:13px;font-weight:600}
+.material-option small {display:block;color:var(--muted);font-weight:400;font-size:12px;margin-top:2px}
+.material-option:has(input:checked) {background:var(--selection);border-color:var(--focus)}
+.material-types:disabled .material-option {opacity:.55;cursor:not-allowed}
+@media(max-width:420px){.prompt-material-options{padding:12px}.material-type-grid{gap:6px}.material-option{padding:8px 6px;gap:6px}}
+@media(max-width:340px){.material-type-grid{grid-template-columns:1fr}}

@@ -1,5 +1,6 @@
 import {validateDeck,validateSettings,validateState,questions,goal,newSession,submit,advance,progress} from "./engine.mjs";
-import {learningFor,updateLearning,toggleReviewed,filterConcepts,makePrompt} from "./study.mjs";
+import {learningFor,updateLearning,toggleReviewed,filterConcepts} from "./study.mjs";
+import {makePrompt,makeExampleDeck,MATERIAL_TYPES,DEFAULT_MATERIAL_TYPES} from "./prompt.mjs";
 import {renderMaterials,enrichExampleDeck} from "./materials.mjs";
 import {initTheme} from "./theme.mjs";
 import {focusControl,syncFocus,initFocus} from "./focus.mjs";
@@ -9,7 +10,7 @@ const KEY="recall-forge:v1";
 const defaults={direction:"both",base:1,intensity:100,mode:"total",fold:false};
 let state,view="learn",pending=null,error="",notice="",warning="",uploadSerial=0;
 let learnQuery="",learnFilter="all",learnLayout="list",quizSetup=false;
-let promptConfig={topic:"",count:20,level:"실무·심화"};
+let promptConfig={topic:"",count:20,level:"실무·심화",includeMaterials:true,materialTypes:[...DEFAULT_MATERIAL_TYPES]};
 
 function node(tag,props={},...children){
   const el=document.createElement(tag);
@@ -28,7 +29,6 @@ const button=(label,fn,cls="",attrs={})=>node("button",{type:"button",class:cls,
 const selected=()=>state.decks.find(d=>d.id===state.selected);
 const active=()=>state.decks.find(d=>d.id===state.session?.deckId);
 const dirName=d=>d==="term"?"설명 → 개념":"개념 → 설명";
-const example={schemaVersion:1,id:"my-deck",title:"나의 학습 세트",concepts:[{id:"binding",term:"바인딩",definition:"식별자와 값을 연결하는 관계이다.",aliases:["Binding"],acceptedDefinitions:["식별자와 값의 연결 관계이다."],materials:[{type:"diagram",title:"바인딩 관계",nodes:[{id:"name",label:"식별자 count",row:0,col:0},{id:"value",label:"값 0",row:1,col:0}],edges:[{from:"name",to:"value",label:"연결"}]}]}]};
 
 function storageMessage(message,problem=false){
   status.textContent=message;
@@ -160,7 +160,7 @@ function applyImport(){
 }
 function renderData(content){
   const preview=pending?div("notice",node("h3",{},"검증 통과 · "+pending.name),p(pending.kind==="deck"?pending.value.title+" · "+pending.value.concepts.length+"개 개념":pending.value.decks.length+"개 세트 · 백업 복원"),div("row",button("가져오기 확정",applyImport),button("취소",()=>{pending=null;render()},"secondary"))):null;
-  const upload=div("data-section",div("subhead",node("h2",{},"학습 세트 가져오기"),p("JSON 파일의 형식과 중복을 검사한 후 세트를 추가합니다.","muted")),fileField("학습 세트 JSON","deck-file","deck"),div("row",button("예제 JSON 다운로드",()=>download("recall-forge-example.json",example),"secondary")),preview);
+  const upload=div("data-section",div("subhead",node("h2",{},"학습 세트 가져오기"),p("JSON 파일의 형식과 중복을 검사한 후 세트를 추가합니다.","muted")),fileField("학습 세트 JSON","deck-file","deck"),div("row",button("텍스트 전용 예제",()=>download("recall-forge-basic.json",makeExampleDeck()),"secondary"),button("참고 자료 포함 예제",()=>download("recall-forge-materials.json",makeExampleDeck(MATERIAL_TYPES.map(item=>item.type))),"secondary")),p("두 예제 모두 schemaVersion 1 규격입니다. 자료 포함 예제에는 지원하는 다섯 가지 자료 유형이 있습니다.","muted"),preview);
   const output=node("textarea",{id:"prompt-output",class:"prompt-text",readOnly:true,"aria-label":"생성된 AI 프롬프트"});
   const promptStatus=node("p",{id:"prompt-status",class:"small",role:"status"});
   const copy=button("프롬프트 복사",async()=>{
@@ -169,13 +169,27 @@ function renderData(content){
   },"",{id:"copy-prompt"});
   const savePrompt=button("TXT 다운로드",()=>download("recall-forge-prompt.txt",output.value,"text/plain"),"secondary",{id:"download-prompt"});
   function refreshPrompt(){
-    try{output.value=makePrompt(promptConfig.topic,promptConfig.count,promptConfig.level);copy.disabled=false;savePrompt.disabled=false;promptStatus.textContent=""}
+    try{output.value=makePrompt(promptConfig.topic,promptConfig.count,promptConfig.level,{includeMaterials:promptConfig.includeMaterials,materialTypes:promptConfig.materialTypes});copy.disabled=false;savePrompt.disabled=false;promptStatus.textContent=""}
     catch(err){output.value="";copy.disabled=true;savePrompt.disabled=true;promptStatus.textContent=err.message}
   }
+  const typeInputs=MATERIAL_TYPES.map(item=>node("label",{class:"material-option"},
+    node("input",{id:"prompt-material-"+item.type,type:"checkbox",checked:promptConfig.materialTypes.includes(item.type),onchange:e=>{
+      const next=new Set(promptConfig.materialTypes);
+      if(e.target.checked)next.add(item.type);else next.delete(item.type);
+      promptConfig.materialTypes=MATERIAL_TYPES.filter(type=>next.has(type.type)).map(type=>type.type);
+      refreshPrompt();
+    }}),div("",node("span",{},item.label),node("small",{},item.description))));
+  const types=node("fieldset",{class:"material-types",id:"prompt-material-types",disabled:!promptConfig.includeMaterials},
+    node("legend",{},"포함할 자료 유형"),div("material-type-grid",typeInputs));
+  const materialsOptions=div("prompt-material-options",
+    node("label",{class:"check material-master"},node("input",{id:"prompt-materials",type:"checkbox",checked:promptConfig.includeMaterials,onchange:e=>{
+      promptConfig.includeMaterials=e.target.checked;types.disabled=!e.target.checked;refreshPrompt();
+    }}),"참고 자료 포함"),
+    p("선택한 유형만 AI에 생성하도록 요청합니다. 필요한 경우에만 자료를 추가하며 기존 학습 세트와 채점은 변경하지 않습니다.","muted"),types,p("이미지는 실제로 확인된 URL이나 유효한 내장 이미지가 있을 때만 생성하도록 요청합니다.","small"));
   const maker=div("data-section",div("subhead",node("h2",{},"AI로 학습 데이터 만들기"),p("프롬프트를 복사하여 원하는 AI에 입력하고 결과 JSON 파일을 가져오세요. 이 앱에서 AI를 직접 호출하지 않습니다.","muted")),
     field("학습 주제","prompt-topic",node("input",{id:"prompt-topic",maxlength:200,placeholder:"예: JavaScript 스코프와 클로저",value:promptConfig.topic,oninput:e=>{promptConfig.topic=e.target.value;refreshPrompt()}})),
     div("settings-grid",field("개념 수","prompt-count",node("input",{id:"prompt-count",type:"number",min:1,max:1000,step:1,value:promptConfig.count,oninput:e=>{promptConfig.count=Number(e.target.value);refreshPrompt()}})),field("학습 수준","prompt-level",selectControl("prompt-level",[["입문","입문"],["중급","중급"],["실무·심화","실무·심화"]],promptConfig.level,v=>{promptConfig.level=v;refreshPrompt()}))),
-    field("생성된 프롬프트","prompt-output",output),div("row",copy,savePrompt),promptStatus,p("AI가 생성한 정의의 사실 정확성은 직접 검토해 주세요. 파일 검증은 데이터 규격을 검사하며 정의의 진위를 판별하지 않습니다.","muted"));
+    materialsOptions,field("생성된 프롬프트","prompt-output",output),div("row",copy,savePrompt),promptStatus,p("AI가 생성한 정의의 사실 정확성은 직접 검토해 주세요. 파일 검증은 데이터 규격을 검사하며 정의의 진위를 판별하지 않습니다.","muted"));
   const backup=div("data-section",div("subhead",node("h2",{},"백업 및 복원"),p("학습 세트, 개념 확인 기록, 퀴즈 설정 및 현재 세션을 함께 저장합니다.","muted")),div("row",button("전체 백업 다운로드",()=>download("recall-forge-backup.json",state),"secondary")),fileField("백업 JSON 복원","backup-file","backup"));
   content.append(div("page-head",div("",node("h1",{},"데이터 관리"),p("학습 자료를 만들고 가져오거나 백업합니다.","muted"))),div("data-grid",error?div("notice error",node("p",{role:"alert"},error)):null,upload,maker,backup));refreshPrompt();
 }

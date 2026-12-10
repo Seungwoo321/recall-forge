@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": "example-basic",
+  "title": "텍스트 전용 예시",
+  "concepts": [
+    {
+      "id": "binding",
+      "term": "바인딩",
+      "definition": "식별자와 값을 연결하는 관계이다.",
+      "aliases": [
+        "Binding"
+      ],
+      "acceptedDefinitions": [
+        "식별자와 값의 연결 관계이다."
+      ]
+    }
+  ]
+}
