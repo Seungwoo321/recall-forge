@@ -45,8 +45,9 @@ export function makePrompt(topic, count, level) {
     "3. 아래 예시와 동일한 JSON 구조를 사용하세요. schemaVersion은 숫자 1이며 id는 세트 및 각 개념에 필요한 안정적인 영숫자/하이픈/밑줄 1~80자입니다. 세트 내 개념 id는 고유해야 합니다.",
     "4. title, term, definition은 빈 문자열이 아닌 4000자 이하 문자열입니다. aliases와 acceptedDefinitions는 선택 항목이며 각각 최대 50개의 비어 있지 않은 4000자 이하 문자열을 담습니다. 실제로 동등한 답안만 포함하세요.",
     "5. 채점은 Unicode NFC 및 앞뒤·연속 공백 정규화 후 문자열 일치이며 문장부호를 유지합니다. 의미가 같은 표현을 허용하려면 acceptedDefinitions에 완전한 문장으로 등록하고, 다른 용어 표기는 aliases에 등록하세요. 서로 다른 개념의 용어·별칭 집합 및 정의·허용 정의 집합은 대소문자를 무시하고 정규화해도 중복되지 않아야 합니다.",
-    "6. concepts 배열은 요청된 개수만큼 생성하세요. 예시의 id, title, 개념을 주제에 맞게 바꾸고 2 MiB 이하 UTF-8 JSON 객체 하나만 반환하세요. 마크다운 코드 펜스, 주석, 설명문 또는 문제/선택지 필드를 넣지 마세요.",
+    "6. 선택적 materials 배열(최대 10개)로 학습에 실제로 도움이 되는 자료를 포함할 수 있습니다. 각 자료에는 type과 title(1~120자)이 필요합니다. 자료는 채점과 분리됩니다. diagram: nodes 1~12개(id, label 1~90자, row 0~5, col 0~3, ID와 위치 고유), edges 0~24개(from, to, 선택 label 1~60자; 등록된 서로 다른 노드 연결). image: src(실제 확인한 인증정보 없는 HTTPS URL 2048자 이하 또는 PNG/JPEG/WebP base64 data URL 512 KiB 이하), alt 1~300자, 선택 caption 1~1000자. 이미지 URL이나 Base64를 임의로 만들어내지 마세요. code: language 1~40자, code 1~4000자. table: headers 1~6열(각 1~120자), rows 1~30행(열 수 일치, 각 셀 1~500자). text: text 1~4000자. 원시 HTML, SVG, 스크립트 또는 Mermaid 대신 선언적 노드/연결 자료를 사용하세요.",
+    "7. concepts 배열은 요청된 개수만큼 생성하세요. 예시의 id, title, 개념을 주제에 맞게 바꾸고 2 MiB 이하 UTF-8 JSON 객체 하나만 반환하세요. 마크다운 코드 펜스, 주석, 설명문 또는 문제/선택지 필드를 넣지 마세요.",
     "",
-    JSON.stringify({schemaVersion:1,id:"example-deck",title:"예시 학습 세트",concepts:[{id:"binding",term:"바인딩",definition:"식별자와 값을 연결하는 관계이다.",aliases:["Binding"],acceptedDefinitions:["식별자와 값의 연결 관계이다."]}]},null,2)
+    JSON.stringify({schemaVersion:1,id:"example-deck",title:"예시 학습 세트",concepts:[{id:"binding",term:"바인딩",definition:"식별자와 값을 연결하는 관계이다.",aliases:["Binding"],acceptedDefinitions:["식별자와 값의 연결 관계이다."],materials:[{"type":"diagram","title":"바인딩 관계","nodes":[{"id":"name","label":"식별자 count","row":0,"col":0},{"id":"value","label":"값 0","row":1,"col":0}],"edges":[{"from":"name","to":"value","label":"연결"}]}]}]},null,2)
   ].join("\n");
 }
