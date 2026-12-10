@@ -23,6 +23,7 @@ Recall Forge는 UTF-8 JSON 객체를 학습 세트로 가져옵니다. 개념의
 - [텍스트 전용 예제](../examples/basic.json)
 - [전체 참고 자료 포함 예제](../examples/materials.json)
 - [JavaScript 스코프·클로저 학습 세트](../data/scope.json)
+- [JavaScript 이벤트 루프 학습 세트](../data/event-loop.json)
 
 | 필드 | 필수 | 값 |
 | --- | --- | --- |

@@ -53,6 +53,7 @@ try{
  assert.equal(await detail.locator(".material-code code").innerText(),materials[3].code);
  assert.equal(await detail.locator(".material-code script").count(),0);
  await click("집중 보기");
+ await click("처음부터 시작");
  await page.getByRole("heading",{name:"바인딩",exact:true}).waitFor();
  await page.locator(".detail .diagram-svg").waitFor();
  await page.locator("#focus-toggle").click();

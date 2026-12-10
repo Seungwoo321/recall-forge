@@ -46,12 +46,14 @@ try {
   assert.deepEqual((await saved()).session,sessionBefore);
   await page.locator("#concept-search").fill("");
   await click("집중 보기");
+  await click("처음부터 시작");
   await heading("바인딩");
   await click("다음 개념");
   await heading("스코프");
   await page.reload();
   await page.locator(".concept-list").waitFor();
   await click("집중 보기");
+  await click("이어서 보기");
   await heading("스코프");
   await page.screenshot({path:"screenshots/desktop-focus.png",fullPage:true});
   assert.deepEqual((await saved()).learning.find(r=>r.deckId==="test").reviewed,["one"]);
