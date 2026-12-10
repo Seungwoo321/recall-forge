@@ -11,6 +11,7 @@ try {
   const heading=name=>page.getByRole("heading",{name,exact:true}).waitFor();
   await page.goto("http://127.0.0.1:8000");
   await page.locator(".concept-list").waitFor();
+  await page.screenshot({path:"screenshots/desktop-learning.png",fullPage:true});
   await click("데이터 관리");
   await heading("데이터 관리");
   await page.locator("#deck-file").setInputFiles({name:"bad.json",mimeType:"application/json",buffer:Buffer.from("{}")});
@@ -21,7 +22,9 @@ try {
   await heading("검증 세트");
   await page.locator("#mode-quiz").click();
   await page.locator("#setting-intensity").selectOption("200");
+  await page.screenshot({path:"screenshots/desktop-quiz-settings.png",fullPage:true});
   await click("퀴즈 시작");
+  await page.screenshot({path:"screenshots/desktop-quiz.png",fullPage:true});
   await page.locator("#answer").fill("틀린 답");
   await click("채점하기");
   await page.getByText("오답입니다. 다시 출제됩니다.").waitFor();
@@ -66,6 +69,7 @@ try {
   await page.locator("#prompt-count").fill("25");
   await page.locator("#prompt-level").selectOption("중급");
   const prompt=await page.locator("#prompt-output").inputValue();
+  await page.screenshot({path:"screenshots/desktop-data.png",fullPage:true});
   assert.match(prompt,/정확히 25개/);assert.match(prompt,/JS 실행 컨텍스트/);assert.match(prompt,/중급/);
   await click("프롬프트 복사");
   await page.getByText("프롬프트를 복사했습니다.",{exact:true}).waitFor();
@@ -83,9 +87,11 @@ try {
   await width();
   await page.locator("#mode-learn").click();await width();
   await click("전체 보기");await width();
+  await page.screenshot({path:"screenshots/mobile-learning.png",fullPage:true});
   await click("데이터 관리");await width();
   await page.emulateMedia({colorScheme:"dark"});
   await width();
+  await page.screenshot({path:"screenshots/mobile-data-dark.png",fullPage:true});
   assert.deepEqual(errors,[]);
   console.log("Browser learning modes, quiz, import, backup, prompt, light/dark responsive flow passed");
 } finally {await browser.close();}

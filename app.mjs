@@ -103,7 +103,7 @@ function reviewButton(d,c,record){
 function renderLearning(content){
   const d=selected(),record=learningFor(state,d.id),list=filterConcepts(d,record,learnQuery,learnFilter);
   const controls=div("controls",
-    div("search",field("개념 검색","concept-search",node("input",{id:"concept-search",type:"search",placeholder:"용어 또는 설명",value:learnQuery,oninput:e=>{learnQuery=e.target.value;render()}}))),
+    div("search",field("개념 검색","concept-search",node("input",{id:"concept-search",type:"search",placeholder:"용어 또는 설명",value:learnQuery,oninput:e=>{learnQuery=e.target.value;if(!e.isComposing)render()},oncompositionend:e=>{learnQuery=e.target.value;render()}}))),
     field("확인 상태","concept-filter",selectControl("concept-filter",[["all","전체"],["unread","미확인"],["reviewed","확인함"]],learnFilter,v=>{learnFilter=v;render()})),
     div("switch",button("전체 보기",()=>{learnLayout="list";render()},"",{"aria-pressed":learnLayout==="list",id:"layout-list"}),button("집중 보기",()=>{learnLayout="focus";render()},"",{"aria-pressed":learnLayout==="focus",id:"layout-focus"})));
   const summary=div("learn-summary",node("span",{class:"count"},record.reviewed.length+" / "+d.concepts.length+"개 확인"),node("progress",{value:record.reviewed.length,max:d.concepts.length,"aria-label":"개념 확인 진행률"}),p("퀴즈 정답 횟수와 별개","small"));
