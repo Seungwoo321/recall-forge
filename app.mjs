@@ -1,7 +1,9 @@
 import {validateDeck,validateSettings,validateState,questions,goal,newSession,submit,advance,progress} from "./engine.mjs";
 import {learningFor,updateLearning,toggleReviewed,filterConcepts} from "./study.mjs";
 import {makePrompt,makeExampleDeck,MATERIAL_TYPES,DEFAULT_MATERIAL_TYPES} from "./prompt.mjs";
-import {renderMaterials,enrichExampleDeck} from "./materials.mjs";
+import {renderMaterials} from "./materials.mjs";
+import {loadBuiltinDecks,mergeBuiltinDecks} from "./catalog.mjs";
+import {FOCUS_INTERVALS,readFocusOptions,writeFocusOptions,eligibleFocusIds,beginFocus,focusCurrent,focusPreviousIndex,moveFocus,createFocusClock} from "./focus-study.mjs";
 import {initTheme} from "./theme.mjs";
 import {focusControl,syncFocus,initFocus} from "./focus.mjs";
 
@@ -10,6 +12,8 @@ const KEY="recall-forge:v1";
 const defaults={direction:"both",base:1,intensity:100,mode:"total",fold:false};
 let state,view="learn",pending=null,error="",notice="",warning="",uploadSerial=0;
 let learnQuery="",learnFilter="all",learnLayout="list",quizSetup=false;
+let focusOptions=readFocusOptions(),focusRun=null,focusPreferenceWarning="";
+const focusClock=createFocusClock({onChange:renderFocusTimer,onExpire:()=>navigateFocus("next",true)});
 let promptConfig={topic:"",count:20,level:"실무·심화",includeMaterials:true,materialTypes:[...DEFAULT_MATERIAL_TYPES]};
 
 function node(tag,props={},...children){
@@ -38,9 +42,9 @@ function save(nextState=state){
   try{localStorage.setItem(KEY,JSON.stringify(nextState));storageMessage(warning||"이 브라우저에 저장됨",Boolean(warning));return true}
   catch{storageMessage("저장에 실패했습니다. 브라우저 저장 용량을 확인하거나 백업을 다운로드하세요.",true);return false}
 }
-function resetTransient(){error="";notice="";pending=null;uploadSerial++;syncFocus(false)}
+function resetTransient(){error="";notice="";pending=null;uploadSerial++;focusClock.pause();syncFocus(false)}
 function selectDeck(id){
-  state.selected=id;view=state.mode;quizSetup=false;learnQuery="";learnFilter="all";resetTransient();save();render();
+  state.selected=id;view=state.mode;quizSetup=false;learnQuery="";learnFilter="all";focusRun=null;focusClock.stop();resetTransient();save();render();
 }
 function setMode(mode){state.mode=mode;view=mode;quizSetup=false;resetTransient();save();render()}
 function goWorkspace(){view=state.mode;quizSetup=false;resetTransient();render()}
@@ -91,7 +95,8 @@ function render(){
     if(notice)content.append(node("p",{role:"status",class:"muted"},notice));
     if(view==="learn")renderLearning(content);else renderQuiz(content);
   }
-  syncFocus((view==="learn"&&learnLayout==="focus")||(view==="quiz"&&!quizSetup&&state.session?.deckId===d.id&&state.session.queue.length>0));
+  syncFocus((view==="learn"&&learnLayout==="focus"&&focusRun&&!focusRun.finished)||(view==="quiz"&&!quizSetup&&state.session?.deckId===d.id&&state.session.queue.length>0));
+  renderFocusTimer(focusClock.snapshot());
   const next=focusId&&document.getElementById(focusId);
   if(next&&!next.disabled&&next!==prior){
     next.focus({preventScroll:true});
@@ -108,23 +113,123 @@ function reviewButton(d,c,record){
   const reviewed=record.reviewed.includes(c.id);
   return button(reviewed?"확인함":"확인",()=>{state=toggleReviewed(state,d.id,c.id);save();render()},"secondary review-button",{"aria-pressed":reviewed,"aria-label":c.term+(reviewed?" 확인 취소":" 확인"),id:"review-"+c.id});
 }
-function renderLearning(content){
-  const d=selected(),record=learningFor(state,d.id),list=filterConcepts(d,record,learnQuery,learnFilter);
-  const controls=div("controls",
-    div("search",field("개념 검색","concept-search",node("input",{id:"concept-search",type:"search",placeholder:"용어 또는 설명",value:learnQuery,oninput:e=>{learnQuery=e.target.value;if(!e.isComposing)render()},oncompositionend:e=>{learnQuery=e.target.value;render()}}))),
-    field("확인 상태","concept-filter",selectControl("concept-filter",[["all","전체"],["unread","미확인"],["reviewed","확인함"]],learnFilter,v=>{learnFilter=v;render()})),
-    div("switch",button("전체 보기",()=>{learnLayout="list";render()},"",{"aria-pressed":learnLayout==="list",id:"layout-list"}),button("집중 보기",()=>{learnLayout="focus";render()},"",{"aria-pressed":learnLayout==="focus",id:"layout-focus"})));
-  const summary=div("learn-summary",node("span",{class:"count"},record.reviewed.length+" / "+d.concepts.length+"개 확인"),node("progress",{value:record.reviewed.length,max:d.concepts.length,"aria-label":"개념 확인 진행률"}),p("퀴즈 정답 횟수와 별개","small"));
-  content.append(div("stack learn-chrome",summary,controls,p(list.length+"개 개념","small")));
-  if(learnLayout==="focus")content.append(div("row between focus-toolbar",node("span",{class:"small"},d.title+" · 집중 보기"),focusControl()));
-  if(!list.length){content.append(div("empty","조건에 맞는 개념이 없습니다."));return}
-  if(learnLayout==="list"){
-    content.append(node("ul",{class:"concept-list","aria-label":"개념 및 정의"},list.map(c=>node("li",{class:"concept-row"},div("",node("span",{class:"term"},c.term)),div("definition-col",p(c.definition,"definition"),accepted(c),renderMaterials(c,{collapsed:true})),reviewButton(d,c,record)))));
+function updateFocusOption(patch){
+  focusOptions={...focusOptions,...patch};
+  focusPreferenceWarning=writeFocusOptions(focusOptions)?"":"설정을 이 브라우저에 저장하지 못했습니다.";
+  render();
+}
+function showFocusSetup(){
+  focusClock.stop();focusRun=null;learnLayout="focus";syncFocus(false);render();
+}
+function startFocus(resume=false){
+  const d=selected(),record=learningFor(state,d.id);
+  focusRun=beginFocus(d,record,focusOptions,{resume});
+  persistFocusPosition();resetFocusClock(focusRun.options.auto);render();
+  document.querySelector("#focus-card-heading")?.focus({preventScroll:true});
+}
+function persistFocusPosition(){
+  const current=focusCurrent(focusRun);
+  if(current!==null){state=updateLearning(state,focusRun.deckId,{current});save()}
+}
+function resetFocusClock(running){
+  if(!focusRun||focusRun.finished||!focusRun.options.auto)focusClock.stop();
+  else focusClock.reset(focusRun.options.seconds*1000,running&&!document.hidden);
+}
+function navigateFocus(direction,automatic=false){
+  if(view!=="learn"||learnLayout!=="focus"||!focusRun||focusRun.finished)return;
+  if(automatic&&document.hidden){focusClock.pause();return}
+  const d=selected(),record=learningFor(state,d.id);
+  const running=automatic||focusClock.snapshot().running;
+  const next=moveFocus(focusRun,d,record.reviewed,direction);
+  if(next===focusRun)return;
+  focusRun=next;persistFocusPosition();resetFocusClock(running);render();
+  if(focusRun.finished)document.querySelector("#focus-end-heading")?.focus({preventScroll:true});
+  else if(!automatic)document.querySelector("#focus-card-heading")?.focus({preventScroll:true});
+}
+function restartFocus(){
+  const d=selected(),record=learningFor(state,d.id);
+  const running=focusRun.finished?focusRun.options.auto:focusClock.snapshot().running;
+  focusRun=beginFocus(d,record,focusRun.options);
+  persistFocusPosition();resetFocusClock(running);render();
+  document.querySelector("#focus-card-heading")?.focus({preventScroll:true});
+}
+function renderFocusTimer(snapshot){
+  const value=document.querySelector("#focus-timer-value"),bar=document.querySelector("#focus-timer-progress"),toggle=document.querySelector("#focus-timer-toggle");
+  if(!value||!bar||!toggle)return;
+  const remaining=Math.ceil(snapshot.remaining/1000);
+  const formatted=Math.floor(remaining/60)+":"+String(remaining%60).padStart(2,"0");
+  if(value.textContent!==formatted)value.textContent=formatted;
+  bar.max=snapshot.total||1;bar.value=snapshot.remaining;
+  toggle.textContent=snapshot.running?"일시정지":"재개";
+  toggle.setAttribute("aria-label",snapshot.running?"자동 넘김 일시정지":"자동 넘김 재개");
+  toggle.disabled=snapshot.total===0;
+  const label=document.querySelector("#focus-timer-status");
+  if(label){const text=snapshot.running?"자동 넘김 중":"일시정지";if(label.textContent!==text)label.textContent=text;}
+}
+function toggleFocusTimer(){
+  if(focusClock.snapshot().running)focusClock.pause();
+  else if(!document.hidden&&!focusClock.resume())resetFocusClock(true);
+}
+function focusTimer(){
+  if(!focusRun?.options.auto)return null;
+  return div("focus-timer",div("focus-timer-info",div("",node("span",{id:"focus-timer-status",class:"small"},""),node("strong",{id:"focus-timer-value",role:"timer","aria-label":"자동 넘김 남은 시간"},"")),button("일시정지",toggleFocusTimer,"secondary",{id:"focus-timer-toggle"})),node("progress",{id:"focus-timer-progress",max:focusRun.options.seconds*1000,value:focusRun.options.seconds*1000,"aria-label":"자동 넘김 남은 시간 진행률"}));
+}
+function renderFocusSetup(content,d,record){
+  const ids=eligibleFocusIds(d,record.reviewed,focusOptions);
+  const current=ids.includes(record.current)?d.concepts.find(c=>c.id===record.current):null;
+  const option=(label,key,options,decode=v=>v)=>field(label,"focus-"+key,selectControl("focus-"+key,options,String(focusOptions[key]),v=>updateFocusOption({[key]:decode(v)})));
+  const duration=selectControl("focus-seconds",FOCUS_INTERVALS.map(seconds=>[seconds,seconds>=60&&seconds%60===0?seconds/60+"분":seconds+"초"]),focusOptions.seconds,v=>updateFocusOption({seconds:Number(v)}));
+  duration.disabled=!focusOptions.auto;
+  content.append(div("focus-config stack",
+    div("subhead",node("h2",{},"집중 보기 설정"),p("읽는 순서와 반복 방식, 자동 넘김을 선택하세요. 확인 기록은 퀴즈와 별개입니다.","muted")),
+    div("settings-grid",
+      option("순서","order",[["sequential","순차"],["random","랜덤 (매 회차 섞기)"]]),
+      option("순회","loop",[["true","반복 순회"],["false","한 바퀴만"]],v=>v==="true"),
+      option("확인한 개념","skipReviewed",[["false","포함"],["true","건너뛰기"]],v=>v==="true"),
+      option("넘김","auto",[["false","수동 넘김"],["true","자동 넘김"]],v=>v==="true"),
+      field("개념별 자동 넘김 간격","focus-seconds",duration,"타이머는 자동 넘김에서만 사용합니다.")),
+    div("target",div("",node("strong",{},ids.length+"개"),p("읽을 개념","muted")),p(record.reviewed.length+"개 확인 / "+d.concepts.length+"개 전체","muted")),
+    ids.length===0?div("notice",p("읽을 미확인 개념이 없습니다. 확인한 개념을 포함하면 다시 읽을 수 있습니다.")):null,
+    focusPreferenceWarning?p(focusPreferenceWarning,"muted"):null,
+    div("row",button("처음부터 시작",()=>startFocus(false),"",{id:"focus-start",disabled:ids.length===0}),
+      current?button("이어서 보기",()=>startFocus(true),"secondary",{id:"focus-resume"}):null),
+    current?p("마지막 위치: "+current.term,"small"):null
+  ));
+}
+function renderFocusRun(content,d,record){
+  const run=focusRun,c=d.concepts.find(concept=>concept.id===focusCurrent(run));
+  content.append(div("row between focus-toolbar",node("span",{class:"small"},d.title+" · 집중 보기"),
+    div("row",button("설정 변경",showFocusSetup,"secondary",{id:"focus-settings"}),!run.finished?focusControl():null)));
+  if(run.finished||!c){
+    content.append(div("section detail focus-ended",
+      node("h2",{id:"focus-end-heading",tabindex:"-1"},run.reason==="empty"?"읽을 개념이 없습니다.":"이번 순회를 마쳤습니다."),
+      p(run.reason==="empty"?"모든 대상이 확인되었거나 읽을 개념이 없습니다. 설정에서 확인한 개념을 포함할 수 있습니다.":"처음부터 다시 읽거나 순회 방식을 변경하세요.","muted"),
+      div("row",button("처음부터",restartFocus,"",{id:"focus-restart",disabled:eligibleFocusIds(d,record.reviewed,run.options).length===0}))));
     return;
   }
-  const index=Math.max(0,list.findIndex(c=>c.id===record.current)),c=list[index];
-  function move(i){state=updateLearning(state,d.id,{current:list[i].id});save();render()}
-  content.append(div("section detail",div("row between",p("개념 "+(index+1)+" / "+list.length,"small"),reviewButton(d,c,record)),node("h2",{},c.term),p(c.definition,"definition"),accepted(c),renderMaterials(c),node("hr"),div("detail-footer",button("이전 개념",()=>move(index-1),"secondary",{disabled:index===0,id:"prev-concept"}),button("다음 개념",()=>move(index+1),"secondary",{disabled:index===list.length-1,id:"next-concept"}))));
+  const mode=run.options.order==="random"?"랜덤":"순차";
+  content.append(div("section detail focus-card",
+    div("row between focus-card-meta",div("",p(run.round+"회차 · "+(run.index+1)+" / "+run.order.length+"개념","focus-position"),p(mode+" · "+(run.options.loop?"반복":"한 바퀴")+" · "+(run.options.skipReviewed?"확인한 개념 제외":"확인한 개념 포함"),"small")),reviewButton(d,c,record)),
+    focusTimer(),node("h2",{id:"focus-card-heading",tabindex:"-1"},c.term),
+    p(c.definition,"definition"),accepted(c),renderMaterials(c),node("hr"),
+    div("detail-footer focus-navigation",
+      button("처음부터",restartFocus,"secondary",{id:"focus-restart"}),
+      div("row",button("이전 개념",()=>navigateFocus("previous"),"secondary",{disabled:focusPreviousIndex(run,d,record.reviewed)<0,id:"prev-concept"}),
+        button("다음 개념",()=>navigateFocus("next"),"",{id:"next-concept"})))));
+}
+function renderLearning(content){
+  const d=selected(),record=learningFor(state,d.id),list=filterConcepts(d,record,learnQuery,learnFilter);
+  const switcher=div("switch",button("전체 보기",()=>{learnLayout="list";focusClock.pause();render()},"",{"aria-pressed":learnLayout==="list",id:"layout-list"}),button("집중 보기",()=>{if(learnLayout!=="focus"){learnLayout="focus";render()}},"",{"aria-pressed":learnLayout==="focus",id:"layout-focus"}));
+  const summary=div("learn-summary",node("span",{class:"count"},record.reviewed.length+" / "+d.concepts.length+"개 확인"),node("progress",{value:record.reviewed.length,max:d.concepts.length,"aria-label":"개념 확인 진행률"}),p("퀴즈 정답 횟수와 별개","small"));
+  if(learnLayout==="focus"){
+    content.append(div("stack learn-chrome",summary,div("row between",p("선택한 세트 전체를 대상으로 읽습니다.","small"),switcher)));
+    if(focusRun?.deckId===d.id)renderFocusRun(content,d,record);else renderFocusSetup(content,d,record);
+    return;
+  }
+  const controls=div("controls",div("search",field("개념 검색","concept-search",node("input",{id:"concept-search",type:"search",placeholder:"용어 또는 설명",value:learnQuery,oninput:e=>{learnQuery=e.target.value;if(!e.isComposing)render()},oncompositionend:e=>{learnQuery=e.target.value;render()}}))),field("확인 상태","concept-filter",selectControl("concept-filter",[["all","전체"],["unread","미확인"],["reviewed","확인함"]],learnFilter,v=>{learnFilter=v;render()})),switcher);
+  content.append(div("stack learn-chrome",summary,controls,p(list.length+"개 개념","small")));
+  if(!list.length){content.append(div("empty","조건에 맞는 개념이 없습니다."));return}
+  content.append(node("ul",{class:"concept-list","aria-label":"개념 및 정의"},list.map(c=>node("li",{class:"concept-row"},div("",node("span",{class:"term"},c.term)),div("definition-col",p(c.definition,"definition"),accepted(c),renderMaterials(c,{collapsed:true})),reviewButton(d,c,record)))));
 }
 function fileField(label,id,kind){return field(label,id,node("input",{id,type:"file",accept:".json,application/json",class:"file",onchange:e=>readUpload(e,kind)}))}
 async function readUpload(e,kind){
@@ -152,7 +257,7 @@ function applyImport(){
       candidate=value;
     }
     if(!save(candidate))throw Error("저장 공간이 부족하거나 저장이 차단되어 가져오기를 완료하지 못했습니다. 기존 데이터는 유지됩니다.");
-    state=candidate;
+    state=candidate;focusRun=null;focusClock.stop();
     view=state.mode;learnQuery="";learnFilter="all";quizSetup=false;resetTransient();warning="";
     notice=kind==="deck"?"세트를 가져왔습니다. 개념 학습 또는 퀴즈를 선택하세요.":"백업을 복원했습니다.";
     save();render();
@@ -238,14 +343,27 @@ function renderSession(content){
 }
 async function boot(){
   initTheme();initFocus();
+  document.addEventListener("visibilitychange",()=>{if(document.hidden)focusClock.pause()});
+  window.addEventListener("pagehide",()=>focusClock.pause());
   try{
-    let saved=null;
-    try{saved=localStorage.getItem(KEY);if(saved){state=validateState(JSON.parse(saved));view=state.mode;try{const res=await fetch("./data/scope.json");if(res.ok){const candidate=enrichExampleDeck(state,validateDeck(await res.json()));if(candidate!==state&&save(candidate))state=candidate;}}catch{}save();render();return}}
-    catch{warning="기존 저장 데이터를 읽을 수 없습니다. 기존 백업이 있다면 복원하세요."}
-    const response=await fetch("./data/scope.json");if(!response.ok)throw Error("기본 학습 세트를 불러올 수 없습니다.");
-    const deck=validateDeck(await response.json());
-    state={version:1,decks:[deck],selected:deck.id,settings:{...defaults},session:null,mode:"learn",learning:[]};view="learn";
-    if(!saved)save();else storageMessage(warning,Boolean(warning));render();
+    let saved=null,existing=null,readFailed=false;
+    try{saved=localStorage.getItem(KEY);if(saved)existing=validateState(JSON.parse(saved))}
+    catch{readFailed=true;warning="기존 저장 데이터를 읽을 수 없습니다. 기존 백업이 있다면 복원하세요."}
+    const builtins=await loadBuiltinDecks();
+    if(existing){
+      state=existing;view=state.mode;
+      const merged=mergeBuiltinDecks(state,builtins.decks);
+      if(builtins.failed)warning="일부 기본 학습 세트를 불러오지 못했습니다. 기존 학습 데이터는 유지됩니다.";
+      if(merged.omitted)warning="최대 100개 저장 제한으로 새로운 기본 세트를 추가하지 못했습니다.";
+      if(merged.state!==state){if(save(merged.state))state=merged.state;}
+      else storageMessage(warning||"이 브라우저에 저장됨",Boolean(warning));
+      render();return;
+    }
+    if(!builtins.decks.length)throw Error("기본 학습 세트를 불러올 수 없습니다.");
+    state={version:1,decks:builtins.decks,selected:builtins.decks[0].id,settings:{...defaults},session:null,mode:"learn",learning:[]};view="learn";
+    if(builtins.failed&&!warning)warning="일부 기본 학습 세트를 불러오지 못했습니다. 새로고침하여 다시 시도할 수 있습니다.";
+    if(!readFailed&&!saved)save();else storageMessage(warning,Boolean(warning));
+    render();
   }catch(err){root.setAttribute("aria-busy","false");root.replaceChildren(node("p",{role:"alert",class:"notice error"},err.message),button("다시 불러오기",()=>location.reload()))}
 }
 boot();

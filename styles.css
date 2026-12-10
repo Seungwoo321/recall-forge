@@ -255,3 +255,28 @@ body.expanded .material {padding:clamp(12px,2vw,22px)}
 .material-types:disabled .material-option {opacity:.55;cursor:not-allowed}
 @media(max-width:420px){.prompt-material-options{padding:12px}.material-type-grid{gap:6px}.material-option{padding:8px 6px;gap:6px}}
 @media(max-width:340px){.material-type-grid{grid-template-columns:1fr}}
+
+/* Focused reading: configuration and timer are independent of quiz progress. */
+.focus-config {max-width:760px}
+.focus-config .target {margin-top:3px}
+.learn-chrome .row p {margin:0}
+.focus-card-meta {align-items:flex-start;gap:12px}
+.focus-card-meta p {margin:0}
+.focus-position {font-size:14px;font-weight:650;font-variant-numeric:tabular-nums}
+.focus-card h2:focus,.focus-ended h2:focus {outline:none}
+.focus-timer {margin-top:16px;border:1px solid var(--line);border-radius:var(--radius);padding:12px 15px;display:grid;gap:10px;min-width:0}
+.focus-timer-info {display:flex;align-items:center;justify-content:space-between;gap:10px}
+.focus-timer-info>div {display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.focus-timer-info strong {font-size:23px;letter-spacing:-.03em;font-variant-numeric:tabular-nums;line-height:1}
+.focus-navigation .row {justify-content:flex-end}
+.focus-ended {min-height:230px}
+body.expanded .focus-timer {margin-top:22px}
+body.expanded .focus-card .definition {margin-bottom:10px}
+@media(max-width:640px){
+ .focus-toolbar{align-items:center}
+ .focus-toolbar>.row{gap:6px}
+ .focus-toolbar>.row button{font-size:12px;padding:6px 9px;min-height:34px}
+ .focus-navigation .row{justify-content:space-between;flex:1}
+ .focus-navigation button{font-size:13px;padding:7px 10px}
+ body.expanded .focus-toolbar .small{max-width:100%}
+}
