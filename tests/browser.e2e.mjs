@@ -11,6 +11,11 @@ try {
   const heading=name=>page.getByRole("heading",{name,exact:true}).waitFor();
   await page.goto("http://127.0.0.1:8000");
   await page.locator(".concept-list").waitFor();
+  assert.ok(await page.locator(".brand img").evaluate(img=>img.complete && img.naturalWidth>0));
+  for(const [path,type] of [["favicon.svg","image/svg+xml"],["favicon-32.png","image/png"],["apple-touch-icon.png","image/png"]]){
+    const response=await page.request.get("http://127.0.0.1:8000/assets/brand/"+path);
+    assert.equal(response.status(),200);assert.ok(response.headers()["content-type"].includes(type));
+  }
   await page.screenshot({path:"screenshots/desktop-learning.png",fullPage:true});
   await click("데이터 관리");
   await heading("데이터 관리");
