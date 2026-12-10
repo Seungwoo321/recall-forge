@@ -71,7 +71,8 @@
 
 - [텍스트 전용 예제](examples/basic.json)
 - [다섯 가지 자료 유형을 포함한 예제](examples/materials.json)
-- [실제 스코프·클로저 학습 세트](data/scope.json)
+- [스코프·클로저 학습 세트](data/scope.json)
+- [브라우저 이벤트 루프 학습 세트](data/event-loop.json) · [참고문헌](docs/EVENT-LOOP.md)
 - [전체 데이터 규격 및 AI 프롬프트 사용법](docs/DATA-FORMAT.md) · [제품 설계](docs/TO-BE.md)
 
 ## 실행 및 검증

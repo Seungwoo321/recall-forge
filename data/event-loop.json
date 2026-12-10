@@ -1,0 +1,635 @@
+{
+  "schemaVersion": 1,
+  "id": "javascript-event-loop",
+  "title": "JavaScript · 이벤트 루프",
+  "concepts": [
+    {
+      "id": "event-loop",
+      "term": "이벤트 루프",
+      "definition": "호스트가 실행 가능한 작업을 선택하고 실행하며 마이크로태스크 체크포인트 등 필요한 처리를 반복하는 스케줄링 모델이다.",
+      "aliases": [
+        "Event Loop"
+      ],
+      "materials": [
+        {
+          "type": "diagram",
+          "title": "브라우저 실행 흐름의 단순화",
+          "nodes": [
+            {
+              "id": "tasks",
+              "label": "실행 가능한 태스크 선택",
+              "row": 0,
+              "col": 0
+            },
+            {
+              "id": "run",
+              "label": "선택한 태스크 실행",
+              "row": 1,
+              "col": 0
+            },
+            {
+              "id": "micro",
+              "label": "마이크로태스크 체크포인트",
+              "row": 2,
+              "col": 0
+            },
+            {
+              "id": "render",
+              "label": "렌더링 기회에 화면 갱신",
+              "row": 3,
+              "col": 0
+            }
+          ],
+          "edges": [
+            {
+              "from": "tasks",
+              "to": "run"
+            },
+            {
+              "from": "run",
+              "to": "micro"
+            },
+            {
+              "from": "micro",
+              "to": "render",
+              "label": "가능한 경우"
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "title": "명세와 그림의 범위",
+          "text": "이 그림은 일반적인 브라우저 실행 순서를 설명하기 위한 모형이다. 브라우저마다 작업 선택 정책이 다를 수 있고 렌더링은 매 태스크 뒤에 보장되지 않는다."
+        }
+      ]
+    },
+    {
+      "id": "agent",
+      "term": "에이전트",
+      "definition": "ECMAScript 실행을 담당하는 실행 컨텍스트 집합과 실행 상태를 갖는 명세상의 실행 주체이다.",
+      "aliases": [
+        "Agent"
+      ],
+      "materials": [
+        {
+          "type": "text",
+          "title": "스레드와의 차이",
+          "text": "에이전트는 명세상의 실행 주체이다. 모든 에이전트가 반드시 별도의 OS 스레드에 일대일로 대응한다는 뜻은 아니다."
+        }
+      ]
+    },
+    {
+      "id": "call-stack",
+      "term": "콜 스택",
+      "definition": "현재 실행 중인 실행 컨텍스트와 중단된 호출자의 실행 컨텍스트를 관리하는 스택이다.",
+      "aliases": [
+        "Call Stack",
+        "Execution Context Stack"
+      ],
+      "materials": [
+        {
+          "type": "diagram",
+          "title": "동기 호출 관계",
+          "nodes": [
+            {
+              "id": "inner",
+              "label": "inner()",
+              "row": 0,
+              "col": 0
+            },
+            {
+              "id": "outer",
+              "label": "outer()",
+              "row": 1,
+              "col": 0
+            },
+            {
+              "id": "script",
+              "label": "최상위 실행",
+              "row": 2,
+              "col": 0
+            }
+          ],
+          "edges": [
+            {
+              "from": "script",
+              "to": "outer",
+              "label": "호출"
+            },
+            {
+              "from": "outer",
+              "to": "inner",
+              "label": "호출"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "synchronous",
+      "term": "동기 실행",
+      "definition": "현재 실행 흐름에서 다음 연산으로 진행하기 전에 해당 연산의 실행이 완료되는 방식이다.",
+      "aliases": [
+        "Synchronous Execution"
+      ],
+      "materials": [
+        {
+          "type": "code",
+          "title": "동기 출력",
+          "language": "JavaScript",
+          "code": "console.log('A');\nconsole.log('B');\n// A, B"
+        }
+      ]
+    },
+    {
+      "id": "asynchronous",
+      "term": "비동기 실행",
+      "definition": "작업의 완료를 현재 실행 흐름에서 기다리지 않고 이후 결과를 처리할 수 있도록 분리하는 방식이다.",
+      "aliases": [
+        "Asynchronous Execution"
+      ],
+      "materials": [
+        {
+          "type": "code",
+          "title": "예약과 실행 분리",
+          "language": "JavaScript",
+          "code": "console.log('A');\nsetTimeout(() => console.log('B'), 0);\nconsole.log('C');\n// A, C, B"
+        }
+      ]
+    },
+    {
+      "id": "run-to-completion",
+      "term": "Run-to-completion",
+      "definition": "일반적인 자바스크립트 실행에서 현재 실행이 반환되기 전에 다른 대기 중인 작업이 임의로 끼어들어 실행되지 않는 성질이다.",
+      "aliases": [
+        "런 투 컴플리션",
+        "실행 완료 보장"
+      ],
+      "materials": [
+        {
+          "type": "text",
+          "title": "주의할 점",
+          "text": "동기적으로 호출된 다른 함수나 dispatchEvent에 의한 중첩 호출은 가능하다. 이 성질은 큐에 대기하는 작업의 임의 선점을 설명한다."
+        }
+      ]
+    },
+    {
+      "id": "task",
+      "term": "태스크",
+      "definition": "HTML 명세에서 이벤트 루프가 수행할 작업의 단계와 출처 등의 정보를 묶어 표현하는 실행 단위이다.",
+      "aliases": [
+        "Task",
+        "매크로태스크",
+        "Macrotask"
+      ],
+      "materials": [
+        {
+          "type": "table",
+          "title": "대표적인 작업 구분",
+          "headers": [
+            "작업",
+            "등록 위치 또는 실행"
+          ],
+          "rows": [
+            [
+              "타이머 콜백",
+              "태스크"
+            ],
+            [
+              "Promise 후속 처리",
+              "마이크로태스크"
+            ],
+            [
+              "queueMicrotask 콜백",
+              "마이크로태스크"
+            ]
+          ]
+        },
+        {
+          "type": "text",
+          "title": "용어",
+          "text": "매크로태스크는 관용 표현이며 HTML 명세의 정식 용어는 task이다."
+        }
+      ]
+    },
+    {
+      "id": "task-source",
+      "term": "태스크 소스",
+      "definition": "관련 작업을 분류하고 같은 출처의 처리 순서를 유지하기 위해 태스크에 연결되는 명세상의 출처이다.",
+      "aliases": [
+        "Task Source"
+      ],
+      "materials": [
+        {
+          "type": "text",
+          "title": "순서 보장",
+          "text": "동일 소스의 관련 태스크 순서는 유지되지만 서로 다른 소스 간 실행 순서는 하나의 전역 FIFO로 보장되지 않는다."
+        }
+      ]
+    },
+    {
+      "id": "task-queue",
+      "term": "태스크 큐",
+      "definition": "태스크 소스와 연결되어 실행 가능한 태스크를 선택하는 데 사용되는 태스크의 집합이다.",
+      "aliases": [
+        "Task Queue"
+      ],
+      "materials": [
+        {
+          "type": "diagram",
+          "title": "복수의 태스크 큐",
+          "nodes": [
+            {
+              "id": "input",
+              "label": "사용자 입력 큐",
+              "row": 0,
+              "col": 0
+            },
+            {
+              "id": "other",
+              "label": "기타 작업 큐",
+              "row": 0,
+              "col": 1
+            },
+            {
+              "id": "choose",
+              "label": "실행 가능한 큐와 작업 선택",
+              "row": 1,
+              "col": 0
+            }
+          ],
+          "edges": [
+            {
+              "from": "input",
+              "to": "choose"
+            },
+            {
+              "from": "other",
+              "to": "choose"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "microtask",
+      "term": "마이크로태스크",
+      "definition": "일반 태스크 큐가 아닌 별도 대기열에 등록되어 마이크로태스크 체크포인트에서 처리되는 작업이다.",
+      "aliases": [
+        "Microtask"
+      ],
+      "materials": [
+        {
+          "type": "code",
+          "title": "작업 간 순서",
+          "language": "JavaScript",
+          "code": "console.log('A');\nsetTimeout(() => console.log('T'), 0);\nqueueMicrotask(() => console.log('M'));\nconsole.log('B');\n// A, B, M, T"
+        }
+      ]
+    },
+    {
+      "id": "microtask-queue",
+      "term": "마이크로태스크 큐",
+      "definition": "마이크로태스크 체크포인트에서 앞부터 처리할 작업을 보관하는 이벤트 루프의 대기열이다.",
+      "aliases": [
+        "Microtask Queue"
+      ],
+      "materials": [
+        {
+          "type": "code",
+          "title": "등록 순서",
+          "language": "JavaScript",
+          "code": "queueMicrotask(() => console.log('M1'));\nPromise.resolve().then(() => console.log('P'));\nqueueMicrotask(() => console.log('M2'));\n// M1, P, M2"
+        }
+      ]
+    },
+    {
+      "id": "checkpoint",
+      "term": "마이크로태스크 체크포인트",
+      "definition": "대기열이 빌 때까지 마이크로태스크를 순서대로 실행하고 필요한 후속 정리를 수행하는 절차이다.",
+      "aliases": [
+        "Microtask Checkpoint"
+      ],
+      "materials": [
+        {
+          "type": "code",
+          "title": "체크포인트 도중 추가된 작업",
+          "language": "JavaScript",
+          "code": "queueMicrotask(() => {\n  console.log('M1');\n  queueMicrotask(() => console.log('M3'));\n});\nqueueMicrotask(() => console.log('M2'));\nsetTimeout(() => console.log('T'), 0);\n// M1, M2, M3, T"
+        },
+        {
+          "type": "text",
+          "title": "실행 시점",
+          "text": "일반적인 태스크 종료 후뿐 아니라 스크립트 실행 정리 과정에서도 조건에 따라 체크포인트가 수행될 수 있다."
+        }
+      ]
+    },
+    {
+      "id": "queue-microtask",
+      "term": "queueMicrotask",
+      "definition": "콜백을 현재 이벤트 루프의 마이크로태스크 큐에 등록하는 웹 API이다.",
+      "aliases": [
+        "queueMicrotask()"
+      ],
+      "materials": [
+        {
+          "type": "text",
+          "title": "Promise와의 오류 차이",
+          "text": "queueMicrotask 콜백에서 던진 예외는 일반적인 스크립트 오류로 보고될 수 있다. then 핸들러의 예외는 반환된 Promise를 거부한다."
+        }
+      ]
+    },
+    {
+      "id": "promise",
+      "term": "Promise",
+      "definition": "비동기 연산 등의 미래 결과를 대기, 이행 또는 거부 상태로 표현하고 후속 처리를 등록할 수 있게 하는 객체이다.",
+      "aliases": [
+        "프로미스"
+      ],
+      "materials": [
+        {
+          "type": "diagram",
+          "title": "Promise 상태",
+          "nodes": [
+            {
+              "id": "pending",
+              "label": "pending",
+              "row": 0,
+              "col": 0
+            },
+            {
+              "id": "fulfilled",
+              "label": "fulfilled",
+              "row": 1,
+              "col": 0
+            },
+            {
+              "id": "rejected",
+              "label": "rejected",
+              "row": 1,
+              "col": 1
+            }
+          ],
+          "edges": [
+            {
+              "from": "pending",
+              "to": "fulfilled",
+              "label": "이행"
+            },
+            {
+              "from": "pending",
+              "to": "rejected",
+              "label": "거부"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pending",
+      "term": "Pending",
+      "definition": "Promise가 아직 이행되거나 거부되지 않은 상태이다.",
+      "aliases": [
+        "대기 상태"
+      ]
+    },
+    {
+      "id": "settled",
+      "term": "Settled",
+      "definition": "Promise의 상태가 이행 또는 거부 중 하나로 결정된 상태이다.",
+      "aliases": [
+        "확정 상태"
+      ],
+      "materials": [
+        {
+          "type": "table",
+          "title": "상태와 결과",
+          "headers": [
+            "상태",
+            "settled"
+          ],
+          "rows": [
+            [
+              "pending",
+              "아니오"
+            ],
+            [
+              "fulfilled",
+              "예"
+            ],
+            [
+              "rejected",
+              "예"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "resolved",
+      "term": "Resolved",
+      "definition": "Promise가 이미 확정되었거나 다른 Promise의 최종 상태를 따르도록 결정되어 추가 resolve 또는 reject 호출에 영향을 받지 않는 상태이다.",
+      "aliases": [
+        "해결 상태"
+      ],
+      "materials": [
+        {
+          "type": "code",
+          "title": "resolved이지만 pending인 예",
+          "language": "JavaScript",
+          "code": "let finish;\nconst inner = new Promise(r => { finish = r; });\nconst outer = new Promise(resolve => resolve(inner));\n// outer는 inner를 따르도록 결정됐지만 아직 pending이다.\nfinish(42);"
+        }
+      ]
+    },
+    {
+      "id": "executor",
+      "term": "Promise executor",
+      "definition": "Promise 생성자가 인수로 받아 객체를 생성하는 과정에서 동기적으로 호출하는 함수이다.",
+      "aliases": [
+        "Executor",
+        "실행자 함수"
+      ],
+      "materials": [
+        {
+          "type": "code",
+          "title": "동기 executor와 비동기 후속 처리",
+          "language": "JavaScript",
+          "code": "console.log('A');\nnew Promise(resolve => {\n  console.log('B');\n  resolve();\n}).then(() => console.log('D'));\nconsole.log('C');\n// A, B, C, D"
+        }
+      ]
+    },
+    {
+      "id": "reaction-job",
+      "term": "Promise Reaction Job",
+      "definition": "Promise의 이행 또는 거부에 대응하는 후속 처리 함수를 실행하기 위해 생성되어 호스트에 등록되는 ECMAScript 작업이다.",
+      "aliases": [
+        "프로미스 리액션 잡"
+      ],
+      "materials": [
+        {
+          "type": "text",
+          "title": "명세 간 연결",
+          "text": "ECMAScript는 후속 작업을 만들고 HostEnqueuePromiseJob에 위임한다. 브라우저에서는 HTML 호스트가 이를 마이크로태스크로 처리한다."
+        }
+      ]
+    },
+    {
+      "id": "async-function",
+      "term": "async 함수",
+      "definition": "호출 결과로 Promise를 반환하며 본문에서 await를 통해 실행을 중단하고 이후 재개할 수 있는 함수이다.",
+      "aliases": [
+        "Async Function",
+        "비동기 함수"
+      ],
+      "materials": [
+        {
+          "type": "code",
+          "title": "호출과 반환",
+          "language": "JavaScript",
+          "code": "async function f() {\n  console.log('inside');\n  return 1;\n}\nconst p = f();\nconsole.log(p instanceof Promise);\n// inside, true"
+        }
+      ]
+    },
+    {
+      "id": "await",
+      "term": "await",
+      "definition": "피연산자의 결과에 대한 후속 처리가 준비될 때까지 현재 비동기 실행을 중단하고 이후 재개하는 연산자이다.",
+      "aliases": [
+        "Await Expression"
+      ],
+      "materials": [
+        {
+          "type": "code",
+          "title": "재개 순서",
+          "language": "JavaScript",
+          "code": "async function f() {\n  console.log('B');\n  await 0;\n  console.log('D');\n}\nconsole.log('A');\nf();\nconsole.log('C');\n// A, B, C, D"
+        },
+        {
+          "type": "text",
+          "title": "주의할 점",
+          "text": "이미 이행된 Promise나 일반 값을 await해도 이후 부분은 동기적으로 바로 이어서 실행되지 않는다. 스레드 전체를 차단하지 않는다."
+        }
+      ]
+    },
+    {
+      "id": "timer",
+      "term": "setTimeout",
+      "definition": "지정한 지연 조건을 충족한 후 콜백 실행을 위한 태스크를 등록하도록 예약하는 웹 타이머 API이다.",
+      "aliases": [
+        "setTimeout()"
+      ],
+      "materials": [
+        {
+          "type": "text",
+          "title": "지연 시간은 실행 보장이 아니다",
+          "text": "0ms 타이머도 현재 동기 실행을 선점하지 않는다. 실제 실행 시점은 대기 중인 작업, 호스트 정책 등의 영향을 받는다."
+        }
+      ]
+    },
+    {
+      "id": "timer-clamp",
+      "term": "타이머 클램핑",
+      "definition": "타이머의 중첩 수준이나 호스트의 정책에 따라 요청한 지연 시간에 최소 지연 등의 제한을 적용하는 동작이다.",
+      "aliases": [
+        "Timer Clamping"
+      ],
+      "materials": [
+        {
+          "type": "text",
+          "title": "HTML 중첩 타이머 규칙",
+          "text": "HTML 타이머 초기화 알고리즘은 중첩 수준이 5보다 크고 timeout이 4ms 미만이면 4ms로 조정한다. 브라우저는 추가 제한을 적용할 수 있다."
+        }
+      ]
+    },
+    {
+      "id": "render-opportunity",
+      "term": "렌더링 기회",
+      "definition": "브라우저가 문서의 화면 갱신을 수행할 수 있다고 판단하는 시점이다.",
+      "aliases": [
+        "Rendering Opportunity"
+      ],
+      "materials": [
+        {
+          "type": "text",
+          "title": "렌더링은 조건부",
+          "text": "DOM 변경이 발생했다고 즉시 화면에 그려지는 것은 아니다. 갱신 시점은 화면 주사율, 문서 가시성, 브라우저 스케줄링에 영향을 받는다."
+        }
+      ]
+    },
+    {
+      "id": "raf",
+      "term": "requestAnimationFrame",
+      "definition": "브라우저의 향후 렌더링 갱신 과정에서 한 번 실행될 애니메이션 콜백을 등록하는 API이다.",
+      "aliases": [
+        "requestAnimationFrame()",
+        "rAF"
+      ],
+      "materials": [
+        {
+          "type": "code",
+          "title": "프레임에 맞춘 갱신",
+          "language": "JavaScript",
+          "code": "requestAnimationFrame(timestamp => {\n  console.log('frame', timestamp);\n  // 화면 갱신에 맞춘 작업\n});"
+        },
+        {
+          "type": "text",
+          "title": "주의",
+          "text": "콜백은 한 번 등록되어 실행된다. 반복 애니메이션은 콜백 안에서 다시 등록한다. 실제 간격이 항상 16.7ms인 것은 아니다."
+        }
+      ]
+    },
+    {
+      "id": "starvation",
+      "term": "마이크로태스크 기아",
+      "definition": "마이크로태스크가 계속 추가되어 체크포인트가 끝나지 않으면서 후속 태스크나 렌더링 처리가 지연되는 현상이다.",
+      "aliases": [
+        "Microtask Starvation"
+      ],
+      "materials": [
+        {
+          "type": "code",
+          "title": "제한된 연속 등록 예제",
+          "language": "JavaScript",
+          "code": "let n = 0;\nfunction more() {\n  if (++n < 1000) queueMicrotask(more);\n}\nqueueMicrotask(more);\n// 계속 추가하면 다음 작업이 늦어질 수 있다."
+        }
+      ]
+    },
+    {
+      "id": "long-task",
+      "term": "롱 태스크",
+      "definition": "메인 스레드에서 사용자 입력 등의 처리를 지연시킬 수 있는 50밀리초 이상의 작업을 의미하는 성능 관측 개념이다.",
+      "aliases": [
+        "Long Task"
+      ],
+      "materials": [
+        {
+          "type": "text",
+          "title": "관찰 기준",
+          "text": "Long Tasks API의 50ms 기준은 모든 프레임의 예산이 50ms라는 뜻이 아니다. 고주사율 화면에서는 더 짧은 작업도 프레임 지연을 만들 수 있다."
+        }
+      ]
+    },
+    {
+      "id": "yield",
+      "term": "메인 스레드 양보",
+      "definition": "긴 작업을 중단 가능한 단위로 나누고 제어를 호스트에 반환하여 다른 작업이 처리될 기회를 제공하는 기법이다.",
+      "aliases": [
+        "Yielding",
+        "Main Thread Yielding"
+      ],
+      "materials": [
+        {
+          "type": "code",
+          "title": "태스크 경계로 제어권 반환",
+          "language": "JavaScript",
+          "code": "async function run(items) {\n  for (const item of items) {\n    processItem(item);\n    await new Promise(resolve => setTimeout(resolve, 0));\n  }\n}"
+        },
+        {
+          "type": "text",
+          "title": "주의",
+          "text": "이 예시는 원리를 위한 단순한 형태다. 모든 아이템마다 타이머를 사용하면 비용이 커지므로 실제로는 적절한 배치 크기를 정한다. await Promise.resolve()만 반복하는 것은 태스크 큐에 제어권을 양보하는 방법이 아니다."
+        }
+      ]
+    }
+  ]
+}
