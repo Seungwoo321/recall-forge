@@ -96,7 +96,7 @@ function render(){
     if(view==="learn")renderLearning(content);else renderQuiz(content);
   }
   syncFocus((view==="learn"&&learnLayout==="focus"&&focusRun&&!focusRun.finished)||(view==="quiz"&&!quizSetup&&state.session?.deckId===d.id&&state.session.queue.length>0));
-  renderFocusTimer(focusClock.snapshot());
+  syncFocusTimerDock(view==="learn"&&learnLayout==="focus"&&focusRun?.deckId===d.id&&!focusRun.finished&&focusRun.options.auto);
   const next=focusId&&document.getElementById(focusId);
   if(next&&!next.disabled&&next!==prior){
     next.focus({preventScroll:true});
@@ -125,12 +125,15 @@ function startFocus(resume=false){
   error="";notice="";
   const d=selected(),record=learningFor(state,d.id);
   focusRun=beginFocus(d,record,focusOptions,{resume});
-  persistFocusPosition();resetFocusClock(focusRun.options.auto);render();
+  persistFocusPosition();resetFocusClock(focusRun.options.auto);render();scrollFocusStart();
   document.querySelector("#focus-card-heading")?.focus({preventScroll:true});
 }
 function scrollFocusStart(){
   const toolbar=document.querySelector(".focus-toolbar");
-  if(toolbar&&toolbar.getBoundingClientRect().top<0)toolbar.scrollIntoView({block:"start",behavior:"instant"});
+  if(!toolbar)return;
+  const viewport=document.body.classList.contains("focus-timer-active")?root.getBoundingClientRect():{top:0,bottom:window.innerHeight};
+  const bounds=toolbar.getBoundingClientRect();
+  if(bounds.top<viewport.top||bounds.bottom>viewport.bottom)toolbar.scrollIntoView({block:"start",behavior:"instant"});
 }
 function persistFocusPosition(){
   const current=focusCurrent(focusRun);
@@ -165,8 +168,8 @@ function renderFocusTimer(snapshot){
   const formatted=Math.floor(remaining/60)+":"+String(remaining%60).padStart(2,"0");
   if(value.textContent!==formatted)value.textContent=formatted;
   bar.max=snapshot.total||1;bar.value=snapshot.remaining;
-  toggle.textContent=snapshot.running?"일시정지":"재개";
-  toggle.setAttribute("aria-label",snapshot.running?"자동 넘김 일시정지":"자동 넘김 재개");
+  const running=String(snapshot.running),action=snapshot.running?"자동 넘김 일시정지":"자동 넘김 재개";
+  if(toggle.dataset.running!==running){toggle.dataset.running=running;toggle.setAttribute("aria-label",action);toggle.title=action;}
   toggle.disabled=snapshot.total===0;
   const label=document.querySelector("#focus-timer-status");
   if(label){const text=snapshot.running?"자동 넘김 중":"일시정지";if(label.textContent!==text)label.textContent=text;}
@@ -176,8 +179,23 @@ function toggleFocusTimer(){
   else if(!document.hidden&&!focusClock.resume())resetFocusClock(true);
 }
 function focusTimer(){
-  if(!focusRun?.options.auto)return null;
-  return div("focus-timer",div("focus-timer-info",div("",node("span",{id:"focus-timer-status",class:"small"},""),node("strong",{id:"focus-timer-value",role:"timer","aria-label":"자동 넘김 남은 시간"},"")),button("일시정지",toggleFocusTimer,"secondary",{id:"focus-timer-toggle"})),node("progress",{id:"focus-timer-progress",max:focusRun.options.seconds*1000,value:focusRun.options.seconds*1000,"aria-label":"자동 넘김 남은 시간 진행률"}));
+  return div("focus-timer-pill",
+    div("focus-timer-readout",
+      node("span",{id:"focus-timer-status",class:"visually-hidden",role:"status"},""),
+      node("strong",{id:"focus-timer-value",role:"timer","aria-label":"자동 넘김 남은 시간"},""),
+      node("progress",{id:"focus-timer-progress",max:1,value:0,"aria-label":"자동 넘김 남은 시간 진행률"})),
+    button("",toggleFocusTimer,"focus-timer-toggle",{id:"focus-timer-toggle","aria-label":"자동 넘김 일시정지"}));
+}
+function syncFocusTimerDock(active){
+  const dock=document.querySelector("#focus-timer-dock");
+  document.body.classList.toggle("focus-timer-active",Boolean(active));
+  dock.hidden=!active;
+  if(!active){
+    if(dock.childElementCount)dock.replaceChildren();
+    return;
+  }
+  if(!dock.childElementCount)dock.append(focusTimer());
+  renderFocusTimer(focusClock.snapshot());
 }
 function renderFocusSetup(content,d,record){
   const ids=eligibleFocusIds(d,record.reviewed,focusOptions);
@@ -215,7 +233,7 @@ function renderFocusRun(content,d,record){
   const mode=run.options.order==="random"?"랜덤":"순차";
   content.append(div("section detail focus-card",
     div("row between focus-card-meta",div("",p(run.round+"회차 · "+(run.index+1)+" / "+run.order.length+"개념","focus-position"),p(mode+" · "+(run.options.loop?"반복":"한 바퀴")+" · "+(run.options.skipReviewed?"확인한 개념 제외":"확인한 개념 포함"),"small")),reviewButton(d,c,record)),
-    div("focus-action-bar",focusTimer(),
+    div("focus-action-bar",
       div("row between focus-navigation",
         button("처음부터",restartFocus,"secondary",{id:"focus-restart"}),
         div("row",button("이전 개념",()=>navigateFocus("previous"),"secondary",{disabled:focusPreviousIndex(run,d,record.reviewed)<0,id:"prev-concept"}),

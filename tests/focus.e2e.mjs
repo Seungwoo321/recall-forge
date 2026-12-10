@@ -11,6 +11,19 @@ try{
  const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem("recall-forge:v1")));
  const current=()=>page.locator("#focus-card-heading").innerText();
  const width=async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ const assertDock=async()=>{
+   const bounds=await page.evaluate(()=>{
+     const box=selector=>{const r=document.querySelector(selector).getBoundingClientRect();return {top:r.top,bottom:r.bottom,left:r.left,right:r.right,width:r.width,height:r.height}};
+     return {app:box("#app"),timer:box(".focus-timer-pill"),dock:box(".bottom-dock"),width:innerWidth,height:innerHeight,scrolls:document.querySelector("#app").scrollHeight>document.querySelector("#app").clientHeight};
+   });
+   assert.ok(bounds.timer.width<=120&&bounds.timer.height<=46,"compact timer dimensions");
+   assert.ok(bounds.timer.right<=bounds.width&&bounds.timer.right>=bounds.width-36,"timer anchored at right edge");
+   assert.ok(bounds.timer.bottom<=bounds.height&&bounds.timer.bottom>=bounds.height-24,"timer anchored at bottom edge");
+   assert.ok(bounds.app.bottom<=bounds.dock.top+1&&bounds.app.bottom<=bounds.timer.top+1,"timer lane never overlays scrollable content");
+   assert.equal(await page.locator(".focus-card .focus-timer-pill").count(),0);
+   assert.ok(await page.locator("#focus-timer-toggle").isVisible());
+   return bounds;
+ };
  const scope=validateDeck(JSON.parse(readFileSync(new URL("../data/scope.json",import.meta.url),"utf8")));
  const event=validateDeck(JSON.parse(readFileSync(new URL("../data/event-loop.json",import.meta.url),"utf8")));
  const settings={direction:"both",base:1,intensity:100,mode:"total",fold:false};
@@ -44,6 +57,22 @@ try{
  const diagramBounds=await page.locator(".focus-card .diagram-svg").boundingBox();
  assert.ok(navBounds.y+navBounds.height<=diagramBounds.y,"navigation precedes diagram without overlap");
  await page.screenshot({path:"screenshots/event-loop-study.png",fullPage:true});
+ assert.equal(await page.locator("#focus-timer-value").count(),0);
+ // Long diagrams remain scrollable with a timer in its own lane.
+ await click("설정 변경");await choose("auto","true");await choose("seconds","300");await click("처음부터 시작");
+ await page.locator("#focus-timer-toggle").click();await assertDock();
+ await page.locator("#focus-toggle").click();const long=await assertDock();assert.ok(long.scrolls);
+ await page.locator("#app").evaluate(el=>{el.scrollTop=el.scrollHeight});
+ await assertDock();
+ const materialEnd=await page.locator(".focus-card .material").last().boundingBox();
+ const appEnd=await page.locator("#app").boundingBox();
+ assert.ok(materialEnd.y+materialEnd.height<=appEnd.y+appEnd.height+1,"last material can be read without obstruction");
+ await page.screenshot({path:"screenshots/desktop-timer-long-material.png"});
+ await page.keyboard.press("Escape");await page.setViewportSize({width:390,height:844});await width();await assertDock();
+ await page.locator("#focus-toggle").click();await assertDock();await page.locator("#app").evaluate(el=>{el.scrollTop=el.scrollHeight});
+ await assertDock();await page.screenshot({path:"screenshots/mobile-timer-long-material.png"});
+ await page.keyboard.press("Escape");await page.setViewportSize({width:1280,height:900});
+ await click("설정 변경");assert.equal(await page.locator("#focus-timer-value").count(),0);await choose("auto","false");
  // A compact imported deck allows deterministic tests of every traversal path.
  await click("데이터 관리");
  const deck={schemaVersion:1,id:"focus-test",title:"집중 순회 검증",concepts:["하나","둘","셋"].map((term,i)=>({id:"c"+i,term,definition:term+"의 정확한 정의"}))};
@@ -64,7 +93,7 @@ try{
  await choose("skipReviewed","false");await choose("auto","true");await choose("seconds","5");
  await page.clock.install();
  await click("처음부터 시작");assert.equal(await current(),"하나");
- await page.locator("#focus-toggle").click();await width();assert.ok(await page.locator("body.expanded").count());
+ await assertDock();await page.locator("#focus-toggle").click();await width();assert.ok(await page.locator("body.expanded").count());await assertDock();
  await page.clock.runFor(2000);
  const timer=page.locator("#focus-timer-value");
  assert.match(await timer.innerText(),/^0:0[1-3]$/);
@@ -78,18 +107,19 @@ try{
  await page.clock.runFor(7000);assert.equal(await current(),"셋");
  await page.locator("#focus-timer-toggle").click();await page.clock.runFor(5100);
  assert.equal(await current(),"하나");assert.match(await page.locator(".focus-position").innerText(),/2회차/);
- await page.screenshot({path:"screenshots/desktop-focus-auto-loop.png",fullPage:true});
+ await page.screenshot({path:"screenshots/desktop-focus-auto-loop.png"});
  // The browser's visibilitychange lifecycle pauses the timer without navigating.
  await page.evaluate(()=>{Object.defineProperty(document,"hidden",{configurable:true,value:true});document.dispatchEvent(new Event("visibilitychange"))});
  const hiddenCurrent=await current();await page.clock.runFor(12000);assert.equal(await current(),hiddenCurrent);
  await page.evaluate(()=>{delete document.hidden;document.dispatchEvent(new Event("visibilitychange"))});
  assert.match(await page.locator("#focus-timer-status").innerText(),/일시정지/);
  await page.keyboard.press("Escape");await page.locator("#mode-quiz").click();
+ assert.equal(await page.locator("#focus-timer-value").count(),0);assert.equal(await page.locator("body.focus-timer-active").count(),0);
  await page.clock.runFor(12000);
  await page.locator("#mode-learn").click();
  assert.equal(await current(),hiddenCurrent);assert.match(await page.locator("#focus-timer-status").innerText(),/일시정지/);
  await page.locator("#theme").selectOption("dark");await page.setViewportSize({width:390,height:844});await width();
- await page.locator("#focus-toggle").click();await width();await page.screenshot({path:"screenshots/mobile-focus-auto-dark.png",fullPage:true});
+ await assertDock();await page.locator("#focus-toggle").click();await width();await assertDock();await page.screenshot({path:"screenshots/mobile-focus-auto-dark.png"});
  await page.reload();await page.locator(".concept-list").waitFor();
  await click("집중 보기");await page.getByRole("heading",{name:"집중 보기 설정"}).waitFor();
  assert.equal(await page.locator("#focus-auto").inputValue(),"true");assert.equal(await page.locator("#focus-seconds").inputValue(),"5");
