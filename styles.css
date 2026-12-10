@@ -6,8 +6,9 @@
   --selection: #e9eefc; --selection-ink: #24499d; --focus: #5276d5; --bad: #a12b35; --bad-bg: #fff3f3;
   --good: #17633c; --good-bg: #edf8f1; --radius: 8px;
 }
+:root[data-theme="dark"] { color: #e7e9ee; background: #17181c; color-scheme: dark; --bg:#17181c;--sidebar:#1e2025;--surface:#23252b;--hover:#2c3039;--ink:#e7e9ee;--muted:#a4aab6;--line:#353943;--accent:#a9bbff;--accent-ink:#1c2d61;--selection:#2a3454;--selection-ink:#c9d4ff;--focus:#a9bbff;--bad:#ffb6bd;--bad-bg:#39252b;--good:#a9e6bd;--good-bg:#233a2b; }
 @media (prefers-color-scheme: dark) {
-  :root { color: #e7e9ee; background: #17181c; color-scheme: dark; --bg:#17181c;--sidebar:#1e2025;--surface:#23252b;--hover:#2c3039;--ink:#e7e9ee;--muted:#a4aab6;--line:#353943;--accent:#a9bbff;--accent-ink:#1c2d61;--selection:#2a3454;--selection-ink:#c9d4ff;--focus:#a9bbff;--bad:#ffb6bd;--bad-bg:#39252b;--good:#a9e6bd;--good-bg:#233a2b; }
+  :root:not([data-theme]) { color: #e7e9ee; background: #17181c; color-scheme: dark; --bg:#17181c;--sidebar:#1e2025;--surface:#23252b;--hover:#2c3039;--ink:#e7e9ee;--muted:#a4aab6;--line:#353943;--accent:#a9bbff;--accent-ink:#1c2d61;--selection:#2a3454;--selection-ink:#c9d4ff;--focus:#a9bbff;--bad:#ffb6bd;--bad-bg:#39252b;--good:#a9e6bd;--good-bg:#233a2b; }
 }
 * {box-sizing:border-box}
 body {margin:0;min-width:0}
@@ -165,3 +166,75 @@ th {color:var(--muted);position:sticky;top:0;background:var(--bg);font-weight:60
  .quiz-content .quiz-body textarea{min-height:136px}
  .quiz-content .prompt{margin:0}
 }
+
+/* Header utilities and explicit theme preference. */
+.top nav {margin-left:auto;align-items:center}
+.top-tools {display:flex;align-items:center;gap:10px;flex:none}
+.theme-control select {min-height:34px;width:91px;padding:5px 8px;font-size:12px}
+.github-link {display:grid;place-items:center;width:35px;height:35px;border:1px solid transparent;border-radius:var(--radius);color:var(--ink);text-decoration:none}
+.github-link:hover {background:var(--hover)}
+.theme-status {margin:0;text-align:center;color:var(--bad);font-size:12px}
+.theme-status:empty {display:none}
+@media(max-width:640px){
+  .top-inner{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding-block:8px}
+  .top nav{grid-column:1/-1;grid-row:2;justify-content:flex-start;margin:0}
+  .top-tools{grid-column:2;grid-row:1;gap:5px}
+  .theme-control select{width:79px;padding:4px 6px;min-height:32px}
+  .github-link{width:32px;height:32px}
+}
+
+/* Focus expansion: viewport layout, not browser fullscreen. */
+.focus-toolbar {margin:0 0 12px}
+.focus-toolbar .small {margin:0;overflow-wrap:anywhere}
+.focus-toggle {font-size:13px;white-space:nowrap}
+#focus-storage {display:none}
+body.expanded .top,body.expanded .sidebar,body.expanded .footer,body.expanded .skip,body.expanded .theme-status,body.expanded .breadcrumb,body.expanded .page-head,body.expanded .mode-tabs,body.expanded .learn-chrome,body.expanded .quiz-setup {display:none}
+body.expanded .workspace {display:block;min-height:100vh;min-height:100dvh;max-width:none}
+body.expanded .content {max-width:1150px;padding:22px clamp(14px,4vw,52px) 38px;min-height:100vh;min-height:100dvh}
+body.expanded .detail {padding:clamp(22px,4vw,46px);min-height:min(520px,70dvh);display:flex;flex-direction:column;align-items:stretch}
+body.expanded .detail h2 {font-size:clamp(26px,4vw,42px);margin:24px 0 20px}
+body.expanded .detail .definition {font-size:clamp(19px,2.7vw,27px);line-height:1.8}
+body.expanded .detail .detail-footer {margin-top:auto;padding-top:10px}
+body.expanded .quiz {max-width:none}
+body.expanded .quiz-body {padding:clamp(20px,4vw,42px)}
+body.expanded .quiz-body .prompt {font-size:clamp(25px,4vw,39px)}
+body.expanded .quiz-body textarea {font-size:clamp(18px,2.2vw,23px);min-height:clamp(150px,22vh,250px)}
+body.expanded .quiz-body input {font-size:clamp(18px,2.2vw,23px)}
+body.expanded .quiz-heading h2 {font-size:20px}
+body.expanded #focus-storage:not(:empty) {display:block;position:fixed;bottom:10px;left:10px;right:10px;z-index:10;padding:10px;background:var(--bad-bg);color:var(--bad);border:1px solid var(--line);border-radius:var(--radius);font-size:13px}
+@media(max-width:640px){
+ body.expanded .content {padding:12px 12px 24px}
+ body.expanded .detail {padding:18px;min-height:55dvh}
+ body.expanded .quiz-body {padding:17px}
+ body.expanded .focus-toolbar .small {max-width:58%;font-size:11px}
+}
+
+/* Declarative study materials. */
+.materials {display:block;min-width:0;margin-top:20px;padding-top:16px;border-top:1px solid var(--line)}
+.materials>summary {cursor:pointer;font-size:13px;font-weight:650;color:var(--accent);padding:3px 0}
+.materials>h3 {margin:0 0 10px;font-size:15px}
+.materials-body {display:grid;gap:15px;min-width:0}
+.material {padding:15px;border:1px solid var(--line);border-radius:var(--radius);min-width:0}
+.material h4 {margin:0 0 11px;font-size:14px;overflow-wrap:anywhere}
+.material p {white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
+.material figure {margin:0}
+.material figcaption {color:var(--muted);font-size:12px;overflow-wrap:anywhere;margin-top:8px}
+.material img {display:block;max-width:100%;height:auto;max-height:560px;object-fit:contain;margin:auto}
+.image-slot {display:grid;gap:10px;justify-items:start}
+.image-slot:has(img) {justify-items:center}
+.material-code pre {margin:5px 0 0;padding:13px;overflow:auto;max-width:100%;background:var(--surface);border-radius:6px;font-size:13px;line-height:1.7}
+.material-code code {font-family:ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre}
+.material-table,.diagram-scroll {overflow:auto;max-width:100%}
+.material-table th {position:static}
+.material-table td,.material-table th {min-width:72px;white-space:pre-wrap}
+.diagram-scroll {padding:3px 0}
+.diagram-svg {display:block;height:auto;max-width:none;margin:0 auto}
+.diagram-node {fill:var(--surface);stroke:var(--line);stroke-width:1.5}
+.diagram-node-label {font-size:14px;font-weight:600;fill:var(--ink)}
+.diagram-edge {fill:none;stroke:var(--accent);stroke-width:1.5}
+.diagram-arrow {fill:var(--accent)}
+.diagram-edge-label {font-size:12px;fill:var(--muted);paint-order:stroke;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round}
+.diagram-edges-list {font-size:12px;color:var(--muted);margin:10px 0 0;padding-left:20px;overflow-wrap:anywhere}
+body.expanded .materials {margin-top:25px}
+body.expanded .material {padding:clamp(12px,2vw,22px)}
+@media(max-width:640px){.material {padding:12px}.diagram-svg {margin-left:0}}

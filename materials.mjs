@@ -27,7 +27,9 @@ function wrapLabel(label,width=16){
   return lines;
 }
 function renderDiagram(m){
-  const w=222,h=132,gx=85,gy=78,pad=16;
+  const w=260,gx=90,gy=82,pad=16;
+  const labels=new Map(m.nodes.map(n=>[n.id,wrapLabel(n.label)]));
+  const h=Math.max(100,...[...labels.values()].map(lines=>lines.length*18+32));
   const cols=Math.max(...m.nodes.map(n=>n.col))+1,rows=Math.max(...m.nodes.map(n=>n.row))+1;
   const width=cols*w+(cols-1)*gx+2*pad,height=rows*h+(rows-1)*gy+2*pad;
   const id="diagram-arrow-"+(++serial),root=svg("svg",{viewBox:"0 0 "+width+" "+height,role:"img","aria-label":m.title,class:"diagram-svg",width,height});
@@ -52,12 +54,13 @@ function renderDiagram(m){
   for(const n of m.nodes){
     const {x,y}=positions.get(n.id),group=svg("g");
     group.append(svg("rect",{x,y,width:w,height:h,rx:9,class:"diagram-node"}));
-    const lines=wrapLabel(n.label);
+    const lines=labels.get(n.id);
     const label=svg("text",{x:x+w/2,y:y+h/2-(lines.length-1)*17/2+4,class:"diagram-node-label","text-anchor":"middle"});
     lines.forEach((line,i)=>label.append(svg("tspan",{x:x+w/2,dy:i===0?0:17},line)));
     group.append(label);root.append(group);
   }
-  return el("div",{class:"diagram-scroll",tabindex:"0","aria-label":"다이어그램: "+m.title},root);
+  const detail=m.edges.filter(e=>e.label&&Array.from(e.label).length>20).map(e=>el("li",{},m.nodes.find(n=>n.id===e.from).label+" → "+m.nodes.find(n=>n.id===e.to).label+": "+e.label));
+  return el("div",{},el("div",{class:"diagram-scroll",tabindex:"0","aria-label":"다이어그램: "+m.title},root),detail.length?el("ul",{class:"diagram-edges-list"},detail):null);
 }
 function renderImage(m){
   const area=el("div",{class:"image-slot"});
