@@ -185,7 +185,7 @@ function renderData(content){
     node("label",{class:"check material-master"},node("input",{id:"prompt-materials",type:"checkbox",checked:promptConfig.includeMaterials,onchange:e=>{
       promptConfig.includeMaterials=e.target.checked;types.disabled=!e.target.checked;refreshPrompt();
     }}),"참고 자료 포함"),
-    p("선택한 유형만 AI에 생성하도록 요청합니다. 필요한 경우에만 자료를 추가하며 기존 학습 세트와 채점은 변경하지 않습니다.","muted"),types);
+    p("선택한 유형만 AI에 생성하도록 요청합니다. 필요한 경우에만 자료를 추가하며 기존 학습 세트와 채점은 변경하지 않습니다.","muted"),types,p("이미지는 실제로 확인된 URL이나 유효한 내장 이미지가 있을 때만 생성하도록 요청합니다.","small"));
   const maker=div("data-section",div("subhead",node("h2",{},"AI로 학습 데이터 만들기"),p("프롬프트를 복사하여 원하는 AI에 입력하고 결과 JSON 파일을 가져오세요. 이 앱에서 AI를 직접 호출하지 않습니다.","muted")),
     field("학습 주제","prompt-topic",node("input",{id:"prompt-topic",maxlength:200,placeholder:"예: JavaScript 스코프와 클로저",value:promptConfig.topic,oninput:e=>{promptConfig.topic=e.target.value;refreshPrompt()}})),
     div("settings-grid",field("개념 수","prompt-count",node("input",{id:"prompt-count",type:"number",min:1,max:1000,step:1,value:promptConfig.count,oninput:e=>{promptConfig.count=Number(e.target.value);refreshPrompt()}})),field("학습 수준","prompt-level",selectControl("prompt-level",[["입문","입문"],["중급","중급"],["실무·심화","실무·심화"]],promptConfig.level,v=>{promptConfig.level=v;refreshPrompt()}))),

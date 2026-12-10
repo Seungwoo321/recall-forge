@@ -22,8 +22,8 @@
 ```json
 {
   "schemaVersion": 1,
-  "id": "example-deck",
-  "title": "예시 학습 세트",
+  "id": "example-materials",
+  "title": "참고 자료 포함 예시",
   "concepts": [
     {
       "id": "binding",

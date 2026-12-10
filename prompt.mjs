@@ -106,7 +106,7 @@ function selectedMaterials(types) {
 export function makeExampleDeck(types=[]) {
   const materials=selectedMaterials(types);
   return {
-    schemaVersion:1,id:"example-deck",title:"예시 학습 세트",
+    schemaVersion:1,id:materials.length?"example-materials":"example-basic",title:materials.length?"참고 자료 포함 예시":"텍스트 전용 예시",
     concepts:[{
       id:"binding",term:"바인딩",definition:"식별자와 값을 연결하는 관계이다.",
       aliases:["Binding"],acceptedDefinitions:["식별자와 값의 연결 관계이다."],

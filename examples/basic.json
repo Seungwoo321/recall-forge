@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "id": "example-deck",
-  "title": "예시 학습 세트",
+  "id": "example-basic",
+  "title": "텍스트 전용 예시",
   "concepts": [
     {
       "id": "binding",
