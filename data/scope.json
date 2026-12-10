@@ -1,0 +1,112 @@
+{
+  "schemaVersion": 1,
+  "id": "javascript-scope",
+  "title": "JavaScript · 스코프와 클로저",
+  "concepts": [
+    {
+      "id": "identifier",
+      "term": "식별자",
+      "definition": "변수나 함수 등을 식별하기 위해 사용하는 이름이다.",
+      "aliases": [
+        "Identifier"
+      ]
+    },
+    {
+      "id": "binding",
+      "term": "바인딩",
+      "definition": "식별자와 값을 연결하는 관계이다.",
+      "aliases": [
+        "Binding"
+      ]
+    },
+    {
+      "id": "scope",
+      "term": "스코프",
+      "definition": "식별자를 참조할 수 있는 범위를 결정하는 규칙이다.",
+      "aliases": [
+        "Scope"
+      ]
+    },
+    {
+      "id": "lexical-scope",
+      "term": "렉시컬 스코프",
+      "definition": "소스 코드의 렉시컬 구조에 따라 결정되는 식별자 접근 범위이다.",
+      "aliases": [
+        "Lexical Scope"
+      ]
+    },
+    {
+      "id": "environment-record",
+      "term": "환경 레코드",
+      "definition": "식별자 바인딩을 관리하고 외부 환경과의 연결을 나타내는 명세상의 구조이다.",
+      "aliases": [
+        "Environment Record"
+      ]
+    },
+    {
+      "id": "scope-chain",
+      "term": "스코프 체인",
+      "definition": "현재 환경에서 외부 환경으로 이어지는 식별자 탐색 경로이다.",
+      "aliases": [
+        "Scope Chain"
+      ]
+    },
+    {
+      "id": "shadowing",
+      "term": "섀도잉",
+      "definition": "내부 바인딩이 외부의 동일한 이름을 가진 바인딩을 가리는 현상이다.",
+      "aliases": [
+        "Shadowing",
+        "변수 섀도잉"
+      ]
+    },
+    {
+      "id": "context",
+      "term": "실행 컨텍스트",
+      "definition": "코드 실행에 필요한 상태를 관리하는 명세상의 실행 단위이다.",
+      "aliases": [
+        "Execution Context"
+      ]
+    },
+    {
+      "id": "stack",
+      "term": "콜 스택",
+      "definition": "실행 컨텍스트의 실행 순서를 관리하는 스택이다.",
+      "aliases": [
+        "Call Stack"
+      ]
+    },
+    {
+      "id": "closure",
+      "term": "클로저",
+      "definition": "함수와 그 함수가 생성된 렉시컬 환경의 결합이다.",
+      "aliases": [
+        "Closure"
+      ]
+    },
+    {
+      "id": "property",
+      "term": "프로퍼티",
+      "definition": "객체에 속하는 이름과 값 또는 접근자 등의 속성이다.",
+      "aliases": [
+        "Property"
+      ]
+    },
+    {
+      "id": "reachability",
+      "term": "도달 가능성",
+      "definition": "살아 있는 참조를 통해 특정 객체 등에 접근할 수 있는 성질이다.",
+      "aliases": [
+        "Reachability"
+      ]
+    },
+    {
+      "id": "lexical-environment",
+      "term": "렉시컬 환경",
+      "definition": "식별자 바인딩과 외부 환경의 연결 관계를 표현하는 개념이다.",
+      "aliases": [
+        "Lexical Environment"
+      ]
+    }
+  ]
+}
