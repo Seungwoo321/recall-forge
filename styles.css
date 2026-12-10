@@ -20,8 +20,8 @@ button.secondary {border-color:var(--line);color:var(--ink);background:var(--bg)
 button.secondary:hover:not(:disabled),button.quiet:hover:not(:disabled) {background:var(--hover);filter:none}
 button.quiet {background:transparent;color:var(--muted)}
 button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,summary:focus-visible {outline:2px solid var(--focus);outline-offset:3px}
-.skip {position:fixed;left:12px;top:-80px;z-index:5;padding:10px;background:var(--bg);border:1px solid var(--line)}
-.skip:focus {top:10px}
+.skip {position:fixed;left:12px;top:10px;z-index:5;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
+.skip:focus {width:auto;height:auto;clip-path:none;padding:10px;background:var(--bg);border:1px solid var(--line);border-radius:var(--radius)}
 .top {border-bottom:1px solid var(--line);background:var(--bg)}
 .top-inner {display:flex;align-items:center;justify-content:space-between;min-height:62px;padding:0 26px;max-width:1540px;margin:auto;gap:16px}
 .brand {display:flex;align-items:center;gap:10px;text-decoration:none;font-weight:720;font-size:18px;letter-spacing:-.04em;white-space:nowrap}
@@ -151,3 +151,18 @@ th {color:var(--muted);position:sticky;top:0;background:var(--bg);font-weight:60
 }
 @media(max-width:350px){.top-inner{flex-wrap:wrap;padding-block:7px}.page-head{flex-wrap:wrap}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+
+/* Keep short recall prompts and their submit controls in the initial desktop viewport. */
+@media(min-width:641px){
+ .quiz-content{padding-top:26px;padding-bottom:30px}
+ .quiz-content .breadcrumb{margin-bottom:7px}
+ .quiz-content .page-head{margin-bottom:10px}
+ .quiz-content .mode-tabs{margin-bottom:18px}
+ .quiz-content .quiz.stack,.quiz-content .quiz .stack{gap:11px}
+ .quiz-content .quiz .row h2{margin:0}
+ .quiz-content .quiz .metrics{padding-bottom:11px}
+ .quiz-content .quiz .stack>p.muted{margin:0}
+ .quiz-content .quiz-body{padding:20px}
+ .quiz-content .quiz-body textarea{min-height:136px}
+ .quiz-content .prompt{margin:0}
+}

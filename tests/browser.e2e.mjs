@@ -24,6 +24,9 @@ try {
   await page.locator("#setting-intensity").selectOption("200");
   await page.screenshot({path:"screenshots/desktop-quiz-settings.png",fullPage:true});
   await click("퀴즈 시작");
+  await page.evaluate(()=>window.scrollTo(0,0));
+  const submitBounds=await page.getByRole("button",{name:"채점하기",exact:true}).boundingBox();
+  assert.ok(submitBounds.y+submitBounds.height<=900,"short quiz submit fits the desktop viewport");
   await page.screenshot({path:"screenshots/desktop-quiz.png",fullPage:true});
   await page.locator("#answer").fill("틀린 답");
   await click("채점하기");
@@ -45,6 +48,7 @@ try {
   await page.locator(".concept-list").waitFor();
   await click("집중 보기");
   await heading("스코프");
+  await page.screenshot({path:"screenshots/desktop-focus.png",fullPage:true});
   assert.deepEqual((await saved()).learning.find(r=>r.deckId==="test").reviewed,["one"]);
   await page.locator("#mode-quiz").click();
   assert.equal(await page.locator("#answer").inputValue(),"저장 확인");
@@ -87,8 +91,10 @@ try {
   await width();
   await page.locator("#mode-learn").click();await width();
   await click("전체 보기");await width();
+  assert.equal(await page.locator(".skip").evaluate(el=>getComputedStyle(el).clipPath),"inset(50%)");
   await page.screenshot({path:"screenshots/mobile-learning.png",fullPage:true});
   await click("데이터 관리");await width();
+  await page.locator("#prompt-count").fill("25");
   await page.emulateMedia({colorScheme:"dark"});
   await width();
   await page.screenshot({path:"screenshots/mobile-data-dark.png",fullPage:true});

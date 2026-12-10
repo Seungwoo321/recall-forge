@@ -72,7 +72,7 @@ function render(){
     div("side-title",node("h2",{},"내 학습 세트"),node("span",{},state.decks.length+"개")),
     div("deck-list",state.decks.map(deck=>button([deck.title,node("small",{},deck.concepts.length+"개 개념 · "+learningFor(state,deck.id).reviewed.length+"개 확인")],()=>selectDeck(deck.id),"deck",{"aria-pressed":deck.id===d.id,id:"deck-"+deck.id}))),
     div("sidebar-footer",button("+ 세트 가져오기",goData,"secondary"),button("AI 데이터 만들기",()=>{goData();document.querySelector("#prompt-topic")?.focus()},"quiet")));
-  const content=node("section",{class:"content","aria-label":view==="data"?"데이터 관리":"선택한 학습 세트"});
+  const content=node("section",{class:view==="quiz"?"content quiz-content":"content","aria-label":view==="data"?"데이터 관리":"선택한 학습 세트"});
   root.append(div("workspace",sidebar,content));
   if(view==="data")renderData(content);
   else{
