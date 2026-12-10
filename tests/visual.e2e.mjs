@@ -64,7 +64,11 @@ try{
  await page.screenshot({path:"screenshots/desktop-expanded-learning-dark.png",fullPage:true});
  await page.getByRole("img",{name:"예제 로고"}).evaluate(img=>img.decode());
  assert.equal(externalRequests,0);
- await page.getByRole("button",{name:"이미지 불러오기",exact:true}).click();
+ await Promise.all([
+   page.waitForResponse(response=>response.url()==="https://example.test/diagram.png"&&response.ok()),
+   page.getByRole("button",{name:"이미지 불러오기",exact:true}).click()
+ ]);
+ await page.waitForFunction(()=>{const img=document.querySelector('img[alt="외부 예제"]');return img?.complete&&img.naturalWidth>0});
  await page.getByRole("img",{name:"외부 예제"}).evaluate(img=>img.decode());
  assert.equal(externalRequests,1);
  await page.getByRole("button",{name:"바인딩 확인",exact:true}).click();
