@@ -55,5 +55,20 @@ export function validateState(x){
  if(!Number.isSafeInteger(s.attempts)||!Number.isSafeInteger(s.correct)||s.correct<0||s.attempts<s.correct||s.correct<Object.values(s.counts).reduce((a,b)=>a+b,0)||typeof s.draft!=="string"||s.draft.length>8000)throw Error("세션 기록 오류");
  let f=null;if(s.feedback!==null){f=s.feedback;if(!s.queue.length||typeof f?.ok!=="boolean"||typeof f.reveal!=="boolean"||typeof f.input!=="string"||f.input.length>8000||s.attempts<1)throw Error("채점 기록 오류");const q=qs.find(q=>q.key===s.queue[0]);if(f.ok!==(!f.reveal&&q.answers.some(a=>norm(a,cfg.fold)===norm(f.input,cfg.fold))))throw Error("채점 기록 불일치");f={ok:f.ok,reveal:f.reveal,input:f.input}}
  session={deckId:d.id,settings:cfg,counts:Object.fromEntries(keys.map(k=>[k,s.counts[k]])),queue:[...s.queue],attempts:s.attempts,correct:s.correct,feedback:f,draft:s.draft};
- }return {version:1,decks,selected:x.selected,settings,session};
+ }
+ const mode=x.mode===undefined?(session?.queue.length&&session.deckId===x.selected?"quiz":"learn"):x.mode;
+ if(!["learn","quiz"].includes(mode))throw Error("학습 모드 오류");
+ const learning=x.learning===undefined?[]:x.learning;
+ if(!Array.isArray(learning)||learning.length>decks.length)throw Error("개념 학습 기록 오류");
+ const seenDecks=new Set();
+ const records=learning.map(record=>{
+  const deck=decks.find(d=>d.id===record?.deckId);
+  if(!deck||seenDecks.has(deck.id))throw Error("개념 학습 세트 오류");
+  seenDecks.add(deck.id);
+  const ids=new Set(deck.concepts.map(c=>c.id));
+  if(!Array.isArray(record.reviewed)||record.reviewed.length>ids.size||new Set(record.reviewed).size!==record.reviewed.length||record.reviewed.some(id=>!ids.has(id)))throw Error("확인한 개념 ID 오류");
+  if(record.current!==null&&!ids.has(record.current))throw Error("집중 보기 개념 ID 오류");
+  return {deckId:deck.id,reviewed:[...record.reviewed],current:record.current};
+ });
+ return {version:1,decks,selected:x.selected,settings,session,mode,learning:records};
 }
