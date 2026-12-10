@@ -40,6 +40,9 @@ try{
  await click("처음부터 시작");assert.equal(await current(),event.concepts[0].term);
  await click("다음 개념");assert.equal(await current(),event.concepts[1].term);
  await click("처음부터");assert.equal(await current(),event.concepts[0].term);
+ const navBounds=await page.locator(".focus-navigation").boundingBox();
+ const diagramBounds=await page.locator(".focus-card .diagram-svg").boundingBox();
+ assert.ok(navBounds.y+navBounds.height<=diagramBounds.y,"navigation precedes diagram without overlap");
  await page.screenshot({path:"screenshots/event-loop-study.png",fullPage:true});
  // A compact imported deck allows deterministic tests of every traversal path.
  await click("데이터 관리");

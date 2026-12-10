@@ -122,6 +122,7 @@ function showFocusSetup(){
   focusClock.stop();focusRun=null;learnLayout="focus";syncFocus(false);render();
 }
 function startFocus(resume=false){
+  error="";notice="";
   const d=selected(),record=learningFor(state,d.id);
   focusRun=beginFocus(d,record,focusOptions,{resume});
   persistFocusPosition();resetFocusClock(focusRun.options.auto);render();
@@ -214,12 +215,13 @@ function renderFocusRun(content,d,record){
   const mode=run.options.order==="random"?"랜덤":"순차";
   content.append(div("section detail focus-card",
     div("row between focus-card-meta",div("",p(run.round+"회차 · "+(run.index+1)+" / "+run.order.length+"개념","focus-position"),p(mode+" · "+(run.options.loop?"반복":"한 바퀴")+" · "+(run.options.skipReviewed?"확인한 개념 제외":"확인한 개념 포함"),"small")),reviewButton(d,c,record)),
-    focusTimer(),node("h2",{id:"focus-card-heading",tabindex:"-1"},c.term),
-    p(c.definition,"definition"),accepted(c),renderMaterials(c),node("hr"),
-    div("detail-footer focus-navigation",
-      button("처음부터",restartFocus,"secondary",{id:"focus-restart"}),
-      div("row",button("이전 개념",()=>navigateFocus("previous"),"secondary",{disabled:focusPreviousIndex(run,d,record.reviewed)<0,id:"prev-concept"}),
-        button("다음 개념",()=>navigateFocus("next"),"",{id:"next-concept"})))));
+    div("focus-action-bar",focusTimer(),
+      div("row between focus-navigation",
+        button("처음부터",restartFocus,"secondary",{id:"focus-restart"}),
+        div("row",button("이전 개념",()=>navigateFocus("previous"),"secondary",{disabled:focusPreviousIndex(run,d,record.reviewed)<0,id:"prev-concept"}),
+          button("다음 개념",()=>navigateFocus("next"),"",{id:"next-concept"})))),
+    node("h2",{id:"focus-card-heading",tabindex:"-1"},c.term),
+    p(c.definition,"definition"),accepted(c),renderMaterials(c)));
 }
 function renderLearning(content){
   const d=selected(),record=learningFor(state,d.id),list=filterConcepts(d,record,learnQuery,learnFilter);

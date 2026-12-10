@@ -281,7 +281,16 @@ body.expanded .focus-card .definition {margin-bottom:10px}
  body.expanded .focus-toolbar .small{max-width:100%}
 }
 
-/* Keep the countdown visible during long reference-material reading. */
-.focus-timer {position:sticky;top:0;background:var(--bg);z-index:3}
-.focus-navigation {position:sticky;bottom:0;background:var(--bg);z-index:2;padding:10px 0 4px;border-top:1px solid var(--line)}
-.focus-card .detail-footer {padding-top:10px}
+/* Keep reading controls above the reference material, including long diagrams. */
+.focus-action-bar {position:sticky;top:0;background:var(--bg);z-index:3;display:grid;gap:8px;margin-top:12px;padding:8px 0 12px;border-bottom:1px solid var(--line)}
+.focus-action-bar .focus-timer,body.expanded .focus-action-bar .focus-timer {margin:0}
+.focus-navigation {gap:8px}
+.focus-card .focus-position {margin-bottom:3px}
+.focus-config.stack {gap:12px}
+.focus-config .subhead {margin:0}
+@media(max-width:640px){
+ .focus-action-bar .focus-timer{padding:8px 10px;gap:7px}
+ .focus-action-bar .focus-timer-info strong{font-size:20px}
+ .focus-navigation .row{flex:0 1 auto;gap:5px}
+ .focus-navigation button{min-height:36px;font-size:12px;padding:7px 8px}
+}
