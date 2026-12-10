@@ -280,3 +280,8 @@ body.expanded .focus-card .definition {margin-bottom:10px}
  .focus-navigation button{font-size:13px;padding:7px 10px}
  body.expanded .focus-toolbar .small{max-width:100%}
 }
+
+/* Keep the countdown visible during long reference-material reading. */
+.focus-timer {position:sticky;top:0;background:var(--bg);z-index:3}
+.focus-navigation {position:sticky;bottom:0;background:var(--bg);z-index:2;padding:10px 0 4px;border-top:1px solid var(--line)}
+.focus-card .detail-footer {padding-top:10px}

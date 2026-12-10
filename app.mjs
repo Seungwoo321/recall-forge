@@ -127,6 +127,10 @@ function startFocus(resume=false){
   persistFocusPosition();resetFocusClock(focusRun.options.auto);render();
   document.querySelector("#focus-card-heading")?.focus({preventScroll:true});
 }
+function scrollFocusStart(){
+  const toolbar=document.querySelector(".focus-toolbar");
+  if(toolbar&&toolbar.getBoundingClientRect().top<0)toolbar.scrollIntoView({block:"start",behavior:"instant"});
+}
 function persistFocusPosition(){
   const current=focusCurrent(focusRun);
   if(current!==null){state=updateLearning(state,focusRun.deckId,{current});save()}
@@ -142,7 +146,7 @@ function navigateFocus(direction,automatic=false){
   const running=automatic||focusClock.snapshot().running;
   const next=moveFocus(focusRun,d,record.reviewed,direction);
   if(next===focusRun)return;
-  focusRun=next;persistFocusPosition();resetFocusClock(running);render();
+  focusRun=next;persistFocusPosition();resetFocusClock(running);render();scrollFocusStart();
   if(focusRun.finished)document.querySelector("#focus-end-heading")?.focus({preventScroll:true});
   else if(!automatic)document.querySelector("#focus-card-heading")?.focus({preventScroll:true});
 }
@@ -150,7 +154,7 @@ function restartFocus(){
   const d=selected(),record=learningFor(state,d.id);
   const running=focusRun.finished?focusRun.options.auto:focusClock.snapshot().running;
   focusRun=beginFocus(d,record,focusRun.options);
-  persistFocusPosition();resetFocusClock(running);render();
+  persistFocusPosition();resetFocusClock(running);render();scrollFocusStart();
   document.querySelector("#focus-card-heading")?.focus({preventScroll:true});
 }
 function renderFocusTimer(snapshot){
