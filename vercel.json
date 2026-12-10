@@ -1,5 +1,5 @@
 {
   "framework": null,
-  "buildCommand": null,
-  "outputDirectory": "."
+  "buildCommand": "node scripts/build.mjs",
+  "outputDirectory": "dist"
 }
